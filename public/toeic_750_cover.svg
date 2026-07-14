@@ -1,0 +1,22 @@
+<svg width="800" height="300" viewBox="0 0 800 300" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg-750" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b0c16"/>
+      <stop offset="50%" stop-color="#0f1535"/>
+      <stop offset="100%" stop-color="#121b44"/>
+    </linearGradient>
+    <linearGradient id="glow-750" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6366f1" stop-opacity="0.15"/>
+      <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.05"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="300" fill="url(#bg-750)"/>
+
+  <path d="M-100 300 L300 -100 M 0 300 L400 -100 M 100 300 L500 -100 M 200 300 L600 -100 M 300 300 L700 -100 M 400 300 L800 -100 M 500 300 L900 -100" stroke="#ffffff" stroke-opacity="0.015" stroke-width="1.5"/>
+
+  <circle cx="400" cy="150" r="220" fill="url(#glow-750)" filter="blur(40px)"/>
+
+  <circle cx="400" cy="140" r="30" fill="none" stroke="#6366f1" stroke-opacity="0.4" stroke-width="1.5"/>
+  <circle cx="400" cy="140" r="15" fill="none" stroke="#3b82f6" stroke-opacity="0.3" stroke-width="1.5"/>
+  <path d="M 375 140 L 425 140 M 400 115 L 400 165" stroke="#6366f1" stroke-opacity="0.3" stroke-width="1"/>
+</svg>
