@@ -15,6 +15,7 @@ export interface AuthResponseResult {
   fullName: string;
   role: 'USER' | 'TEACHER' | 'user' | 'teacher';
   tokenType: string;
+  teacherId?: number | null;
 }
 
 export interface CurrentUserResult {
@@ -26,6 +27,7 @@ export interface CurrentUserResult {
   status: string;
   provider: string;
   lastLoginAt: string;
+  teacherId?: number | null;
 }
 
 export const authService = {
@@ -46,7 +48,8 @@ export const authService = {
           username: result.email.split('@')[0],
           role: result.role.toLowerCase() as any, // normalizes 'USER' / 'TEACHER' to lowercase for layout logic compatibility
           fullName: result.fullName,
-          status: 'active'
+          status: 'active',
+          teacherId: result.teacherId
         };
 
         return {
@@ -140,7 +143,8 @@ export const authService = {
           role: result.role.toLowerCase() as any,
           fullName: result.fullName,
           status: result.status.toLowerCase(),
-          lastLoginAt: result.lastLoginAt
+          lastLoginAt: result.lastLoginAt,
+          teacherId: result.teacherId
         };
         return {
           success: true,

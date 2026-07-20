@@ -1,6 +1,37 @@
-import { useState } from 'react';
-import { GraduationCap, Unlock, Lock, Users } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { GraduationCap, Unlock, Lock, Users, X, Layers, BookOpen, FileText, Gift, CreditCard, Eye, Clock } from 'lucide-react';
 import { type CourseItem } from '../Course/types';
+
+const translateWeekday = (day: string) => {
+  const days: Record<string, string> = {
+    MONDAY: 'Thứ 2',
+    TUESDAY: 'Thứ 3',
+    WEDNESDAY: 'Thứ 4',
+    THURSDAY: 'Thứ 5',
+    FRIDAY: 'Thứ 6',
+    SATURDAY: 'Thứ 7',
+    SUNDAY: 'Chủ nhật'
+  };
+  return days[day.toUpperCase()] || day;
+};
+
+const translateDeliveryMode = (mode: string) => {
+  const modes: Record<string, string> = {
+    ONLINE: 'Trực tuyến (Online)',
+    OFFLINE: 'Trực tiếp (Offline)',
+    HYBRID: 'Kết hợp (Hybrid)'
+  };
+  return modes[mode.toUpperCase()] || mode;
+};
+
+const translateShift = (shift: string) => {
+  const shifts: Record<string, string> = {
+    MORNING: 'Ca Sáng',
+    AFTERNOON: 'Ca Chiều',
+    EVENING: 'Ca Tối'
+  };
+  return shifts[shift.toUpperCase()] || shift;
+};
 
 interface TeacherCourseListProps {
   courses: CourseItem[];
@@ -16,6 +47,7 @@ interface TeacherCourseListProps {
   setActiveTeacherView: (view: 'list' | 'create-form' | 'curriculum-builder' | 'curriculum-builder-stage3') => void;
   handleAdminApprove: (courseId: number) => void;
   handleAdminReject: (courseId: number) => void;
+  handleDeleteCourse: (courseId: number) => Promise<void>;
 }
 
 export default function TeacherCourseList({
@@ -31,9 +63,15 @@ export default function TeacherCourseList({
   setSelectedStageId,
   setActiveTeacherView,
   handleAdminApprove,
-  handleAdminReject
+  handleAdminReject,
+  handleDeleteCourse
 }: TeacherCourseListProps) {
-  const [activeCourseTypeTab, setActiveCourseTypeTab] = useState<'PAID' | 'FREE'>('PAID');
+  const [activeCourseTypeTab, setActiveCourseTypeTab] = useState<'ALL' | 'PAID' | 'FREE'>('ALL');
+  const [previewCurriculumCourse, setPreviewCurriculumCourse] = useState<CourseItem | null>(null);
+
+  useEffect(() => {
+    setActiveCourseTypeTab('ALL');
+  }, []);
 
   const filteredTeacherCourses = courses.filter(c => {
     const isPaid = c.courseType === 'PAID_SCHEDULED';
@@ -67,48 +105,48 @@ export default function TeacherCourseList({
       </div>
 
       {/* Stats Dashboard Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="bg-white border border-[#E5E7EB] rounded-[12px] p-4 text-left shadow-sm flex items-center justify-between">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 py-3 px-1 border-b border-slate-200 mb-4 bg-transparent select-none">
+        <div className="flex items-center justify-between text-left pr-4 border-r border-slate-200/60">
           <div className="space-y-0.5">
-            <p className="text-[10px] font-bold text-[#9CA3AF] uppercase tracking-wider">Tổng số khóa học</p>
-            <p className="text-[20px] font-black text-[#111827]">{courses.length}</p>
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Tổng số khóa học</span>
+            <span className="text-[20px] font-black text-[#111827] tracking-tight leading-none block">{courses.length}</span>
           </div>
           <div className="text-slate-400">
-            <GraduationCap className="w-5 h-5 stroke-[1.8]" />
+            <GraduationCap className="w-5 h-5 stroke-[1.5]" />
           </div>
         </div>
 
-        <div className="bg-white border border-[#E5E7EB] rounded-[12px] p-4 text-left shadow-sm flex items-center justify-between">
+        <div className="flex items-center justify-between text-left pr-4 lg:border-r border-slate-200/60">
           <div className="space-y-0.5">
-            <p className="text-[10px] font-bold text-[#9CA3AF] uppercase tracking-wider">Đã xuất bản</p>
-            <p className="text-[20px] font-black text-emerald-600">{courses.filter(c => c.status === 'published').length}</p>
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Đã xuất bản</span>
+            <span className="text-[20px] font-black text-[#111827] tracking-tight leading-none block">{courses.filter(c => c.status === 'published').length}</span>
           </div>
-          <div className="text-emerald-500">
-            <Unlock className="w-5 h-5 stroke-[1.8]" />
+          <div className="text-slate-400">
+            <Eye className="w-5 h-5 stroke-[1.5]" />
           </div>
         </div>
 
-        <div className="bg-white border border-[#E5E7EB] rounded-[12px] p-4 text-left shadow-sm flex items-center justify-between">
+        <div className="flex items-center justify-between text-left pr-4 border-r border-slate-200/60">
           <div className="space-y-0.5">
-            <p className="text-[10px] font-bold text-[#9CA3AF] uppercase tracking-wider">Chờ phê duyệt</p>
-            <p className={`text-[20px] font-black ${courses.filter(c => c.status === 'pending_review').length > 0 ? 'text-amber-500 animate-pulse' : 'text-[#111827]'}`}>
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Chờ phê duyệt</span>
+            <span className="text-[20px] font-black text-[#111827] tracking-tight leading-none block">
               {courses.filter(c => c.status === 'pending_review').length}
-            </p>
+            </span>
           </div>
-          <div className="text-amber-500">
-            <Lock className="w-5 h-5 stroke-[1.8]" />
+          <div className="text-slate-400">
+            <Clock className="w-5 h-5 stroke-[1.5]" />
           </div>
         </div>
 
-        <div className="bg-white border border-[#E5E7EB] rounded-[12px] p-4 text-left shadow-sm flex items-center justify-between">
+        <div className="flex items-center justify-between text-left pr-4 lg:pr-0">
           <div className="space-y-0.5">
-            <p className="text-[10px] font-bold text-[#9CA3AF] uppercase tracking-wider">Tổng học viên học</p>
-            <p className="text-[20px] font-black text-blue-600">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Tổng học viên học</span>
+            <span className="text-[20px] font-black text-[#111827] tracking-tight leading-none block">
               {courses.reduce((sum, c) => sum + (c.studentsCount || 0), 0).toLocaleString()}
-            </p>
+            </span>
           </div>
-          <div className="text-blue-500">
-            <Users className="w-5 h-5 stroke-[1.8]" />
+          <div className="text-slate-400">
+            <Users className="w-5 h-5 stroke-[1.5]" />
           </div>
         </div>
       </div>
@@ -155,28 +193,51 @@ export default function TeacherCourseList({
       )}
 
       {/* Tab bar for Paid vs Free */}
-      <div className="flex bg-slate-100 p-1 rounded-xl w-fit border border-slate-200">
+      <div className="flex space-x-6 border-b border-slate-200 w-full mb-2 pb-px shrink-0 select-none">
+        <button
+          type="button"
+          onClick={() => setActiveCourseTypeTab('ALL')}
+          className={`pb-2.5 text-[12.5px] font-extrabold transition-all relative cursor-pointer outline-none flex items-center gap-1.5 active:scale-[0.98] ${
+            activeCourseTypeTab === 'ALL'
+              ? 'text-[#6D4AFF]'
+              : 'text-slate-555 hover:text-slate-800'
+          }`}
+        >
+          <Layers className="w-3.5 h-3.5" />
+          Tất cả khóa học ({courses.length})
+          {activeCourseTypeTab === 'ALL' && (
+            <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#6D4AFF] rounded-full" />
+          )}
+        </button>
         <button
           type="button"
           onClick={() => setActiveCourseTypeTab('PAID')}
-          className={`px-3.5 py-1.5 rounded-lg text-[11px] font-extrabold transition-all cursor-pointer ${
+          className={`pb-2.5 text-[12.5px] font-extrabold transition-all relative cursor-pointer outline-none flex items-center gap-1.5 active:scale-[0.98] ${
             activeCourseTypeTab === 'PAID'
-              ? 'bg-white text-[#6D4AFF] shadow-sm'
-              : 'text-slate-500 hover:text-slate-700'
+              ? 'text-[#6D4AFF]'
+              : 'text-slate-555 hover:text-slate-800'
           }`}
         >
-          💼 Khóa học Có phí ({courses.filter(c => c.courseType === 'PAID_SCHEDULED').length})
+          <CreditCard className="w-3.5 h-3.5" />
+          Khóa học Có phí ({courses.filter(c => c.courseType === 'PAID_SCHEDULED').length})
+          {activeCourseTypeTab === 'PAID' && (
+            <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#6D4AFF] rounded-full" />
+          )}
         </button>
         <button
           type="button"
           onClick={() => setActiveCourseTypeTab('FREE')}
-          className={`px-3.5 py-1.5 rounded-lg text-[11px] font-extrabold transition-all cursor-pointer ${
+          className={`pb-2.5 text-[12.5px] font-extrabold transition-all relative cursor-pointer outline-none flex items-center gap-1.5 active:scale-[0.98] ${
             activeCourseTypeTab === 'FREE'
-              ? 'bg-white text-[#6D4AFF] shadow-sm'
-              : 'text-slate-500 hover:text-slate-700'
+              ? 'text-[#6D4AFF]'
+              : 'text-slate-555 hover:text-slate-800'
           }`}
         >
-          🎁 Khóa học Miễn phí ({courses.filter(c => c.courseType === 'FREE_CONTENT').length})
+          <Gift className="w-3.5 h-3.5" />
+          Khóa học Miễn phí ({courses.filter(c => c.courseType === 'FREE_CONTENT').length})
+          {activeCourseTypeTab === 'FREE' && (
+            <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#6D4AFF] rounded-full" />
+          )}
         </button>
       </div>
 
@@ -287,10 +348,10 @@ export default function TeacherCourseList({
                     {/* Action Buttons */}
                     <td className="p-3 text-right pr-4 space-x-1.5 shrink-0">
                       <button 
-                        onClick={() => { setCurriculumCourseId(course.id); setSelectedStageId(course.stages[0]?.id || null); setActiveTeacherView('curriculum-builder'); }}
+                        onClick={() => setPreviewCurriculumCourse(course)}
                         className="text-[11px] font-bold text-[#6D4AFF] hover:text-[#5A3EE3] border border-[#6D4AFF]/25 px-2.5 py-1 rounded-[6px] hover:bg-[#6D4AFF]/5 transition cursor-pointer"
                       >
-                        Giáo trình ({course.stages.length})
+                        {course.courseType === 'PAID_SCHEDULED' ? 'Chi tiết' : `Giáo trình (${course.stages?.length ?? 0})`}
                       </button>
                       <button 
                         onClick={() => handleOpenEditCourse(course)}
@@ -299,11 +360,9 @@ export default function TeacherCourseList({
                         Sửa
                       </button>
                       <button 
-                        onClick={() => {
+                        onClick={async () => {
                           if (window.confirm(`Xóa khóa học "${course.title}"?`)) {
-                            const updated = courses.filter(c => c.id !== course.id);
-                            updateGlobalCourses(updated);
-                            alert('Đã xóa khóa học thành công!');
+                            await handleDeleteCourse(course.id);
                           }
                         }}
                         className="text-[11px] font-bold border border-rose-250 bg-white hover:bg-rose-50 text-rose-600 px-2.5 py-1 rounded-[6px] transition cursor-pointer"
@@ -318,6 +377,252 @@ export default function TeacherCourseList({
           </table>
         </div>
       </div>
+
+      {/* Curriculum Preview Modal */}
+      {previewCurriculumCourse && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white border border-[#E5E7EB] rounded-[12px] max-w-2xl w-full flex flex-col max-h-[85vh] text-left shadow-2xl animate-scaleUp text-[#374151] overflow-hidden">
+            
+            {/* Header */}
+            <div className="p-5 border-b border-[#E5E7EB] flex items-center justify-between bg-[#F9FAFB]">
+              <div>
+                <span className="text-[10px] font-bold text-[#6D4AFF] uppercase tracking-wider bg-[#6D4AFF]/10 border border-[#6D4AFF]/20 px-2.5 py-0.5 rounded-full">
+                  {previewCurriculumCourse.courseType === 'PAID_SCHEDULED' ? 'Thông tin khóa học' : 'Giáo trình'}
+                </span>
+                <h3 className="text-base font-black text-[#111827] mt-1.5 truncate max-w-[500px]" title={previewCurriculumCourse.title}>
+                  {previewCurriculumCourse.title}
+                </h3>
+              </div>
+              <button
+                onClick={() => setPreviewCurriculumCourse(null)}
+                className="text-[#6B7280] hover:text-[#111827] hover:bg-slate-100 p-1.5 rounded-lg transition cursor-pointer"
+                title="Đóng"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Content Body */}
+            <div className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-thin">
+              {/* General Course Info */}
+              <div className="bg-slate-50 border border-[#E5E7EB] rounded-xl p-4.5 space-y-3.5 text-left">
+                <h4 className="text-[12px] font-bold text-[#111827] uppercase tracking-wider border-b border-slate-200 pb-2">Thông tin chung</h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-[12.5px]">
+                  <div>
+                    <span className="text-slate-500 font-medium block">Giảng viên:</span>
+                    <span className="font-semibold text-slate-800">{previewCurriculumCourse.teacher}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 font-medium block">Trình độ:</span>
+                    <span className="font-semibold text-slate-800">{previewCurriculumCourse.toeicBand}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 font-medium block">Phân loại:</span>
+                    <span className="text-[11px] font-bold text-[#6D4AFF] bg-[#6D4AFF]/8 border border-[#6D4AFF]/15 px-2 py-0.5 rounded mt-0.5 inline-block uppercase font-mono">
+                      {previewCurriculumCourse.contentType}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 font-medium block">Học viên tham gia:</span>
+                    <span className="font-semibold text-slate-800">{(previewCurriculumCourse.studentsCount || 0).toLocaleString()} học viên</span>
+                  </div>
+                </div>
+
+                {previewCurriculumCourse.courseType === 'PAID_SCHEDULED' ? (
+                  <div className="border-t border-slate-200 pt-3.5 space-y-3.5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-[12.5px]">
+                      <div>
+                        <span className="text-slate-500 font-medium block">Học phí:</span>
+                        <span className="font-black text-emerald-600 text-[14px]">
+                          {previewCurriculumCourse.price.toLocaleString('vi-VN')}đ
+                          {previewCurriculumCourse.originalPrice && (
+                            <span className="text-[11px] text-slate-400 font-medium line-through ml-2 font-mono">
+                              {previewCurriculumCourse.originalPrice.toLocaleString('vi-VN')}đ
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 font-medium block">Sĩ số tối đa:</span>
+                        <span className="font-semibold text-slate-800">{previewCurriculumCourse.schedule?.maxStudents || 'Không giới hạn'} học viên</span>
+                      </div>
+                    </div>
+
+                    {/* Schedule panel */}
+                    <div className="bg-white border border-[#E5E7EB] rounded-lg p-3.5 space-y-2.5">
+                      <p className="text-[12px] font-extrabold text-[#111827] flex items-center gap-1.5 border-b border-slate-100 pb-1.5">
+                        📅 Lịch học chi tiết
+                      </p>
+                      {previewCurriculumCourse.schedule ? (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[12px]">
+                          <div>
+                            <span className="text-slate-500 font-medium block text-[11px] uppercase tracking-wider">Hình thức học:</span>
+                            <span className="font-semibold text-slate-750">{translateDeliveryMode(previewCurriculumCourse.schedule.deliveryMode)}</span>
+                          </div>
+                          <div>
+                            <span className="text-slate-500 font-medium block text-[11px] uppercase tracking-wider">Thời gian học:</span>
+                            <span className="font-semibold text-slate-750">
+                              {translateShift(previewCurriculumCourse.schedule.shift)} ({previewCurriculumCourse.schedule.startTime} - {previewCurriculumCourse.schedule.endTime})
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-slate-500 font-medium block text-[11px] uppercase tracking-wider">Ngày học trong tuần:</span>
+                            <span className="font-semibold text-slate-750">
+                              {previewCurriculumCourse.schedule.weekdays?.map(translateWeekday).join(', ') || 'Chưa thiết lập'}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-slate-500 font-medium block text-[11px] uppercase tracking-wider">Thời gian khóa học:</span>
+                            <span className="font-semibold text-slate-750">
+                              Từ {previewCurriculumCourse.schedule.startDate ? new Date(previewCurriculumCourse.schedule.startDate).toLocaleDateString('vi-VN') : 'N/A'} đến {previewCurriculumCourse.schedule.endDate ? new Date(previewCurriculumCourse.schedule.endDate).toLocaleDateString('vi-VN') : 'N/A'}
+                            </span>
+                          </div>
+                          {previewCurriculumCourse.schedule.location && (
+                            <div className="md:col-span-2">
+                              <span className="text-slate-500 font-medium block text-[11px] uppercase tracking-wider">Địa điểm học:</span>
+                              <span className="font-semibold text-slate-750">{previewCurriculumCourse.schedule.location}</span>
+                            </div>
+                          )}
+                          {previewCurriculumCourse.schedule.meetingUrl && (
+                            <div className="md:col-span-2">
+                              <span className="text-slate-500 font-medium block text-[11px] uppercase tracking-wider">Phòng học trực tuyến:</span>
+                              <a href={previewCurriculumCourse.schedule.meetingUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#6D4AFF] hover:underline break-all">
+                                {previewCurriculumCourse.schedule.meetingUrl}
+                              </a>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <p className="text-[11.5px] text-slate-400 italic">Chưa cấu hình chi tiết lịch học.</p>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="border-t border-slate-200 pt-3.5 grid grid-cols-1 md:grid-cols-2 gap-4 text-[12.5px]">
+                    <div>
+                      <span className="text-slate-500 font-medium block">Hình thức:</span>
+                      <span className="font-semibold text-slate-700">Khóa tự học miễn phí</span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 font-medium block">Thời lượng video:</span>
+                      <span className="font-semibold text-slate-700">{previewCurriculumCourse.durationHours} giờ</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Curriculum section (Only for Free courses) */}
+              {previewCurriculumCourse.courseType !== 'PAID_SCHEDULED' && (
+                <div className="space-y-4">
+                  <h4 className="text-[12px] font-bold text-[#111827] uppercase tracking-wider border-b border-slate-200 pb-2 text-left">Giáo trình chi tiết</h4>
+                  {(!previewCurriculumCourse.stages || previewCurriculumCourse.stages.length === 0) ? (
+                    <div className="text-center py-8 text-slate-500 italic text-[13px] bg-slate-50 border border-dashed border-[#E5E7EB] rounded-lg">
+                      Chưa thiết lập chương học nào cho giáo trình này.
+                    </div>
+                  ) : (
+                    <div className="space-y-6">
+                      {previewCurriculumCourse.stages.map((stage, sIdx) => (
+                        <div key={stage.id} className="border border-[#E5E7EB] bg-[#F9FAFB] rounded-lg p-4.5 space-y-4 text-left">
+                          {/* Chapter/Stage Header */}
+                          <div className="flex items-start gap-3">
+                            <div className="h-7 w-7 rounded-lg bg-[#6D4AFF]/10 text-[#6D4AFF] border border-[#6D4AFF]/20 flex items-center justify-center text-[12px] font-bold shrink-0">
+                              {sIdx + 1}
+                            </div>
+                            <div className="space-y-0.5">
+                              <h4 className="font-extrabold text-[13.5px] text-[#111827] leading-tight">
+                                {stage.title}
+                              </h4>
+                              {stage.description && (
+                                <p className="text-[11.5px] text-[#6B7280] leading-normal">
+                                  {stage.description}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Learning Modules inside Stage */}
+                          {(!stage.modules || stage.modules.length === 0) ? (
+                            <p className="text-[11px] text-slate-500 italic pl-10">Chưa có bài học nào trong chương này.</p>
+                          ) : (
+                            <div className="pl-10 space-y-3.5 border-l-2 border-[#E5E7EB] ml-3.5">
+                              {stage.modules.map((mod) => (
+                                <div key={mod.id} className="bg-white border border-[#E5E7EB] rounded-md p-3 space-y-2.5">
+                                  {/* Module Info */}
+                                  <div className="flex items-center justify-between gap-3 text-[12px]">
+                                    <div className="flex items-center gap-2">
+                                      <div className="text-[#6B7280]">
+                                        <BookOpen className="w-3.5 h-3.5" />
+                                      </div>
+                                      <span className="font-bold text-[#111827]">{mod.title}</span>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                      {mod.contentType && (
+                                        <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 uppercase border border-slate-200 font-mono">
+                                          {mod.contentType}
+                                        </span>
+                                      )}
+                                      {mod.isLocked ? (
+                                        <span className="text-slate-500" title="Đang khóa"><Lock className="w-3 h-3" /></span>
+                                      ) : (
+                                        <span className="text-emerald-500" title="Mở khóa"><Unlock className="w-3 h-3" /></span>
+                                      )}
+                                    </div>
+                                  </div>
+                                  {mod.description && (
+                                    <p className="text-[11px] text-[#4B5563] leading-relaxed bg-[#F9FAFB] border border-[#E5E7EB] p-2 rounded-md">
+                                      {mod.description}
+                                    </p>
+                                  )}
+
+                                  {/* Topics inside Module (Simple text titles) */}
+                                  {(!mod.topics || mod.topics.length === 0) ? (
+                                    <p className="text-[10px] text-slate-500 italic">Chưa có chủ đề nào.</p>
+                                  ) : (
+                                    <div className="space-y-1.5 pt-1.5 border-t border-[#E5E7EB]">
+                                      {mod.topics.map((topic) => (
+                                        <div key={topic.id} className="flex items-center gap-2 text-[11.5px] text-[#4B5563] hover:text-[#111827] transition bg-[#F3F4F6] px-2.5 py-1 rounded-md">
+                                          <FileText className="w-3.5 h-3.5 text-[#6D4AFF]" />
+                                          <span className="font-semibold text-slate-500 font-mono text-[9px] uppercase tracking-wider bg-slate-200 px-1.5 rounded">
+                                            {topic.topicType || topic.contentType || 'TOPIC'}
+                                          </span>
+                                          <span className="truncate text-slate-700">{topic.title}</span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="p-4 bg-[#F9FAFB] border-t border-[#E5E7EB] flex items-center justify-between text-[11px] rounded-b-xl">
+              <span className="text-[#6B7280]">
+                {previewCurriculumCourse.courseType === 'PAID_SCHEDULED' ? (
+                  <>Khóa học theo lịch giảng dạy (Có phí)</>
+                ) : (
+                  <>Tổng cộng: <strong className="text-[#111827] font-mono">{previewCurriculumCourse.stages?.length ?? 0}</strong> chương học</>
+                )}
+              </span>
+              <button
+                onClick={() => setPreviewCurriculumCourse(null)}
+                className="px-5 py-2 bg-[#6D4AFF] hover:bg-[#5A3EE3] hover:shadow-lg text-white rounded-xl text-[12px] font-extrabold transition active:scale-95 cursor-pointer shadow-md shadow-[#6D4AFF]/10"
+              >
+                Đóng
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
+
     </>
   );
 }

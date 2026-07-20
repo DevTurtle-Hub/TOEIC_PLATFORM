@@ -173,10 +173,14 @@ export const courseService = {
    * PUT /api/courses/{id}
    * Updates an existing course. Only owner teacher allowed.
    */
-  async updateCourse(id: number, courseData: Partial<CourseItem>): Promise<CourseItem> {
+  async updateCourse(id: number, courseData: Partial<CourseItem>): Promise<CourseItem & { message?: string }> {
     const response = await api.put<BeResponse<any>>(`/api/courses/${id}`, courseData);
     if (response.data?.code === '1000') {
-      return normalizeCourse(response.data.result);
+      const normalized = normalizeCourse(response.data.result);
+      return {
+        ...normalized,
+        message: response.data.message
+      };
     }
     throw new Error(response.data?.message || 'Failed to update course');
   },
@@ -185,11 +189,12 @@ export const courseService = {
    * DELETE /api/courses/{id}
    * Deletes a course. Only owner teacher allowed.
    */
-  async deleteCourse(id: number): Promise<void> {
+  async deleteCourse(id: number): Promise<string> {
     const response = await api.delete<BeResponse<any>>(`/api/courses/${id}`);
     if (response.data?.code !== '1000') {
       throw new Error(response.data?.message || 'Failed to delete course');
     }
+    return response.data.message || 'Xóa khóa học thành công!';
   },
 
   async getTeacherCourses(params?: { page?: number; size?: number }): Promise<PaginatedResult<CourseItem>> {

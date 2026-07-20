@@ -11,6 +11,8 @@ export interface CourseSchedule {
   maxStudents: number;
 }
 
+export type Gender = "MALE" | "FEMALE" | "OTHER";
+
 export interface TeacherProfile {
   teacherId?: number;
   userId?: number;
@@ -31,6 +33,8 @@ export interface TeacherProfile {
   verificationStatus?: string;
   verifiedAt?: string;
   certificateUrl?: string | null;
+  gender?: Gender | null;
+  address?: string | null;
 }
 
 export interface EnrolledStudent {

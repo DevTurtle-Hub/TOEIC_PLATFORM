@@ -3,6 +3,8 @@ import { useAppStore } from '@/store/useAppStore';
 import { type CourseItem, type TopicItem } from '../Course/types';
 import { setGlobalCourses } from '../Course/coursesData';
 import { courseService } from '../../services/course.service';
+import { toast } from 'sonner';
+import { FileCheck, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 
 import TeacherCourseList from './TeacherCourseList';
 import CourseFormStage1 from './CourseFormStage1';
@@ -37,6 +39,14 @@ export default function ManageTeacher() {
     courseTitle: string;
     toeicBand: string;
   } | null>(null);
+
+  const [showApprovalPrompt, setShowApprovalPrompt] = useState<{
+    isOpen: boolean;
+    courseId: number;
+    courseTitle: string;
+  } | null>(null);
+
+  const [approvalStatus, setApprovalStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
 
   const [editingExamId, setEditingExamId] = useState<number | null>(null);
   const [prefilledExamTitle, setPrefilledExamTitle] = useState<string | null>(null);
@@ -82,15 +92,58 @@ export default function ManageTeacher() {
     setActiveTeacherView('create-form');
   };
 
-  const handleAdminApprove = (courseId: number) => {
-    const updated = courses.map(c => c.id === courseId ? { ...c, status: 'published' as const } : c);
-    updateGlobalCourses(updated);
+  const handleAdminApprove = async (courseId: number) => {
+    try {
+      const course = courses.find(c => c.id === courseId);
+      if (!course) return;
+      const updatedCourse = { ...course, status: 'published' as const };
+      const saved = await courseService.updateCourse(courseId, updatedCourse);
+      const updated = courses.map(c => c.id === courseId ? saved : c);
+      updateGlobalCourses(updated);
+      toast.success('Duyệt khóa học thành công!', {
+        style: { backgroundColor: '#22C55E', color: '#FFFFFF', border: 'none' }
+      });
+    } catch (err) {
+      toast.error('Duyệt khóa học thất bại: ' + (err as Error).message, {
+        style: { backgroundColor: '#EF4444', color: '#FFFFFF', border: 'none' }
+      });
+    }
   };
 
-  const handleAdminReject = (courseId: number) => {
-    const updated = courses.map(c => c.id === courseId ? { ...c, status: 'rejected' as const } : c);
-    updateGlobalCourses(updated);
+  const handleAdminReject = async (courseId: number) => {
+    try {
+      const course = courses.find(c => c.id === courseId);
+      if (!course) return;
+      // Backend does not support 'rejected' status, maps back to 'draft'
+      const updatedCourse = { ...course, status: 'draft' as const };
+      const saved = await courseService.updateCourse(courseId, updatedCourse);
+      const updated = courses.map(c => c.id === courseId ? saved : c);
+      updateGlobalCourses(updated);
+      toast.success('Từ chối đề xuất thành công!', {
+        style: { backgroundColor: '#22C55E', color: '#FFFFFF', border: 'none' }
+      });
+    } catch (err) {
+      toast.error('Từ chối khóa học thất bại: ' + (err as Error).message, {
+        style: { backgroundColor: '#EF4444', color: '#FFFFFF', border: 'none' }
+      });
+    }
   };
+
+  const handleDeleteCourse = async (courseId: number) => {
+    try {
+      const message = await courseService.deleteCourse(courseId);
+      const updated = courses.filter(c => c.id !== courseId);
+      updateGlobalCourses(updated);
+      toast.success(message, {
+        style: { backgroundColor: '#22C55E', color: '#FFFFFF', border: 'none' }
+      });
+    } catch (err) {
+      toast.error('Xóa khóa học thất bại: ' + (err as Error).message, {
+        style: { backgroundColor: '#EF4444', color: '#FFFFFF', border: 'none' }
+      });
+    }
+  };
+
 
   const handleOpenContentTopic = (stageId: string, moduleId: string, topic: TopicItem, moduleType: string) => {
     setActiveContentTopic({ stageId, moduleId, topic, moduleType });
@@ -142,6 +195,7 @@ export default function ManageTeacher() {
             setActiveTeacherView={setActiveTeacherView}
             handleAdminApprove={handleAdminApprove}
             handleAdminReject={handleAdminReject}
+            handleDeleteCourse={handleDeleteCourse}
           />
         )}
         {activeTeacherView === 'create-form' && (
@@ -150,13 +204,25 @@ export default function ManageTeacher() {
             courses={courses}
             updateGlobalCourses={updateGlobalCourses}
             onCancel={() => setActiveTeacherView('list')}
-            onSuccess={(courseId: number) => {
-              // Get the saved course information to sync
-              const savedCourse = courses.find(c => c.id === courseId);
-              const courseTitle = savedCourse?.title || 'Khóa học mới';
-              const toeicBand = savedCourse?.toeicBand || '600+';
-
+            onSuccess={(courseId: number, nextView: 'list' | 'curriculum-builder', savedCourse?: CourseItem) => {
               setActiveTeacherView('list');
+
+              if (nextView === 'list') {
+                const course = savedCourse || courses.find(c => c.id === courseId);
+                const courseTitle = course?.title || 'Khóa học mới';
+                setShowApprovalPrompt({
+                  isOpen: true,
+                  courseId,
+                  courseTitle
+                });
+                setApprovalStatus('idle');
+                return;
+              }
+
+              const course = savedCourse || courses.find(c => c.id === courseId);
+              const courseTitle = course?.title || 'Khóa học mới';
+              const toeicBand = course?.toeicBand || '600+';
+
               setShowSyncExamPrompt({
                 isOpen: true,
                 courseId,
@@ -279,6 +345,140 @@ export default function ManageTeacher() {
                 Có, tạo đề thi ngay
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Custom Submit for Approval Modal */}
+      {showApprovalPrompt?.isOpen && (
+        <div className="fixed inset-0 bg-[#000000]/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200/50 rounded-2xl max-w-md w-full p-6 text-center space-y-5 shadow-2xl animate-scaleUp">
+            
+            {/* ICON AREA */}
+            {approvalStatus === 'idle' && (
+              <div className="h-16 w-16 rounded-full bg-slate-50 border border-slate-100 flex items-center justify-center mx-auto text-slate-400">
+                <FileCheck className="w-8 h-8 stroke-[1.2]" />
+              </div>
+            )}
+
+            {approvalStatus === 'loading' && (
+              <div className="h-16 w-16 rounded-full bg-slate-50 border border-slate-100 flex items-center justify-center mx-auto text-slate-400">
+                <Loader2 className="w-8 h-8 stroke-[1.2] animate-spin" />
+              </div>
+            )}
+
+            {approvalStatus === 'success' && (
+              <div className="h-16 w-16 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-500 mx-auto animate-scaleUp">
+                <svg className="w-7 h-7 stroke-[2.5]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+              </div>
+            )}
+
+            {approvalStatus === 'error' && (
+              <div className="h-16 w-16 rounded-full bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-500 mx-auto">
+                <AlertCircle className="w-8 h-8 stroke-[1.2]" />
+              </div>
+            )}
+
+            {/* TEXT AREA */}
+            <div className="space-y-1.5">
+              <h3 className="text-base font-black text-slate-900">
+                {approvalStatus === 'idle' && 'Yêu cầu gửi phê duyệt khóa học'}
+                {approvalStatus === 'loading' && 'Đang gửi phê duyệt...'}
+                {approvalStatus === 'success' && 'Gửi phê duyệt thành công!'}
+                {approvalStatus === 'error' && 'Gửi phê duyệt thất bại'}
+              </h3>
+              <p className="text-[12.5px] text-slate-500 leading-relaxed max-w-sm mx-auto">
+                {approvalStatus === 'idle' && (
+                  <>
+                    Khóa học có phí <strong className="text-slate-800 font-extrabold">"{showApprovalPrompt.courseTitle}"</strong> đã được lưu thành công. Bạn có muốn gửi yêu cầu phê duyệt để xuất bản khóa học này ngay không?
+                  </>
+                )}
+                {approvalStatus === 'loading' && 'Hệ thống đang xử lý và gửi yêu cầu phê duyệt đến quản trị viên...'}
+                {approvalStatus === 'success' && 'Yêu cầu của bạn đã được gửi. Vui lòng chờ quản trị viên phê duyệt xuất bản.'}
+                {approvalStatus === 'error' && 'Đã có lỗi xảy ra trong quá trình xử lý. Vui lòng thử lại sau.'}
+              </p>
+            </div>
+
+            {/* ACTION BUTTONS */}
+            {approvalStatus === 'idle' && (
+              <div className="flex items-center justify-center gap-2.5 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowApprovalPrompt(null);
+                    setActiveTeacherView('list');
+                    toast.success('Đã lưu khóa học dưới dạng bản nháp.', {
+                      style: { backgroundColor: '#22C55E', color: '#FFFFFF', border: 'none' }
+                    });
+                  }}
+                  className="px-4 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 hover:text-slate-800 rounded-xl text-[12px] font-extrabold transition active:scale-95 cursor-pointer min-w-[90px]"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const cId = showApprovalPrompt.courseId;
+                    try {
+                      setApprovalStatus('loading');
+                      const startTime = Date.now();
+
+                      const courseObj = courses.find(c => c.id === cId);
+                      if (courseObj) {
+                        const updatedCourse = { ...courseObj, status: 'pending_review' as const };
+                        const saved = await courseService.updateCourse(cId, updatedCourse);
+                        const updated = courses.map(c => c.id === cId ? saved : c);
+                        updateGlobalCourses(updated);
+                      }
+                      
+                      // Enforce minimum 3 seconds loading spinner
+                      const elapsed = Date.now() - startTime;
+                      const remaining = Math.max(0, 3000 - elapsed);
+                      if (remaining > 0) {
+                        await new Promise(resolve => setTimeout(resolve, remaining));
+                      }
+
+                      setApprovalStatus('success');
+                      toast.success('Gửi yêu cầu phê duyệt thành công!', {
+                        style: { backgroundColor: '#22C55E', color: '#FFFFFF', border: 'none' }
+                      });
+
+                      setTimeout(() => {
+                        setShowApprovalPrompt(null);
+                        setActiveTeacherView('list');
+                        setApprovalStatus('idle');
+                      }, 2000);
+                    } catch (err) {
+                      setApprovalStatus('error');
+                      toast.error('Gửi phê duyệt thất bại: ' + (err as Error).message, {
+                        style: { backgroundColor: '#EF4444', color: '#FFFFFF', border: 'none' }
+                      });
+                    }
+                  }}
+                  className="px-5 py-2 bg-[#6D4AFF] hover:bg-[#5A3EE3] text-white rounded-xl text-[12px] font-extrabold transition active:scale-95 cursor-pointer shadow-md shadow-[#6D4AFF]/10 min-w-[130px]"
+                >
+                  Gửi phê duyệt
+                </button>
+              </div>
+            )}
+
+            {approvalStatus === 'error' && (
+              <div className="flex items-center justify-center gap-2.5 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowApprovalPrompt(null);
+                    setActiveTeacherView('list');
+                    setApprovalStatus('idle');
+                  }}
+                  className="px-5 py-2 bg-[#6D4AFF] hover:bg-[#5A3EE3] text-white rounded-xl text-[12px] font-extrabold transition active:scale-95 cursor-pointer min-w-[100px]"
+                >
+                  Đóng
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

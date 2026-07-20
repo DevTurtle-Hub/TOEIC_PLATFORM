@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { toast } from 'sonner';
+import { ArrowLeft, Eye, Clock, Star, Users } from 'lucide-react';
 import {
   type CourseItem,
   type CourseSchedule
@@ -12,7 +13,7 @@ interface CourseFormStage1Props {
   courses: CourseItem[];
   updateGlobalCourses: (newCourses: CourseItem[]) => void;
   onCancel: () => void;
-  onSuccess: (courseId: number, nextView: 'list' | 'curriculum-builder') => void;
+  onSuccess: (courseId: number, nextView: 'list' | 'curriculum-builder', savedCourse?: CourseItem) => void;
 }
 
 export default function CourseFormStage1({
@@ -175,64 +176,76 @@ export default function CourseFormStage1({
         const saved = await courseService.updateCourse(selectedCourseForEdit.id, generatedPayload);
         const updated = courses.map((c: CourseItem) => c.id === selectedCourseForEdit.id ? saved : c);
         updateGlobalCourses(updated);
-        onSuccess(saved.id, 'curriculum-builder');
+        toast.success(saved.message || 'Cập nhật khóa học thành công!', {
+          style: { backgroundColor: '#22C55E', color: '#FFFFFF', border: 'none' }
+        });
+        onSuccess(saved.id, formCourseType === 'PAID_SCHEDULED' ? 'list' : 'curriculum-builder', saved);
       } catch (err) {
-        alert('Cập nhật khóa học thất bại: ' + (err as Error).message);
+        toast.error('Cập nhật khóa học thất bại: ' + (err as Error).message, {
+          style: { backgroundColor: '#EF4444', color: '#FFFFFF', border: 'none' }
+        });
       }
     } else {
       try {
         const saved = await courseService.createCourse(generatedPayload);
         updateGlobalCourses([saved, ...courses]);
-        onSuccess(saved.id, 'curriculum-builder');
+        toast.success('Tạo khóa học thành công!', {
+          style: { backgroundColor: '#22C55E', color: '#FFFFFF', border: 'none' }
+        });
+        onSuccess(saved.id, formCourseType === 'PAID_SCHEDULED' ? 'list' : 'curriculum-builder', saved);
       } catch (err) {
-        alert('Tạo khóa học thất bại: ' + (err as Error).message);
+        toast.error('Tạo khóa học thất bại: ' + (err as Error).message, {
+          style: { backgroundColor: '#EF4444', color: '#FFFFFF', border: 'none' }
+        });
       }
     }
   };
 
   return (
-    <div className="bg-[#18181C] border border-[#2D2E34] rounded-[24px] p-6 space-y-6 text-left max-w-5xl mx-auto relative overflow-hidden shadow-2xl text-slate-300">
+    <div className="bg-[#1E1F25] border border-[#32343F] rounded-[24px] p-6 space-y-6 text-left max-w-5xl mx-auto relative overflow-hidden shadow-2xl text-slate-300">
       <div className="absolute top-0 right-0 w-32 h-32 bg-[#6D4AFF]/10 rounded-full blur-2xl pointer-events-none"></div>
 
       {/* Wizard Stepper */}
-      <div className="flex items-center justify-between max-w-xl mx-auto pb-6 border-b border-[#2D2E34]">
-        <div className="flex items-center space-x-2.5">
-          <span className={`h-8 w-8 rounded-full flex items-center justify-center text-[13px] font-bold border transition duration-150 ${
-            wizardStep === 1 
-              ? 'bg-[#6D4AFF] border-[#6D4AFF] text-white shadow-sm' 
-              : 'bg-[#2B2D31] border-[#3E4046] text-slate-400'
-          }`}>
-            1
-          </span>
-          <span className={`text-[11px] font-semibold uppercase tracking-wider ${wizardStep === 1 ? 'text-[#A78BFA]' : 'text-slate-400'}`}>
-            Giai đoạn 1: Tổng quan
-          </span>
+      {formCourseType !== 'PAID_SCHEDULED' && (
+        <div className="flex items-center justify-between max-w-xl mx-auto pb-6 border-b border-[#32343F]">
+          <div className="flex items-center space-x-2.5">
+            <span className={`h-8 w-8 rounded-full flex items-center justify-center text-[13px] font-bold border transition duration-150 ${
+              wizardStep === 1 
+                ? 'bg-[#6D4AFF] border-[#6D4AFF] text-white shadow-sm' 
+                : 'bg-[#2B2D31] border-[#3E4046] text-slate-400'
+            }`}>
+              1
+            </span>
+            <span className={`text-[11px] font-semibold uppercase tracking-wider ${wizardStep === 1 ? 'text-[#A78BFA]' : 'text-slate-400'}`}>
+              Giai đoạn 1: Tổng quan
+            </span>
+          </div>
+          <div className="flex-1 h-[1px] mx-4 bg-[#32343F]"></div>
+          <div className="flex items-center space-x-2.5 opacity-40">
+            <span className="h-8 w-8 rounded-full border border-[#3E4046] bg-[#2B2D31] flex items-center justify-center text-[13px] font-semibold text-slate-400">
+              2
+            </span>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Giai đoạn 2: Stages
+            </span>
+          </div>
+          <div className="flex-1 h-[1px] mx-4 bg-[#32343F]"></div>
+          <div className="flex items-center space-x-2.5 opacity-40">
+            <span className="h-8 w-8 rounded-full border border-[#3E4046] bg-[#2B2D31] flex items-center justify-center text-[13px] font-semibold text-slate-400">
+              3
+            </span>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Giai đoạn 3: Modules
+            </span>
+          </div>
         </div>
-        <div className="flex-1 h-[1px] mx-4 bg-[#2D2E34]"></div>
-        <div className="flex items-center space-x-2.5 opacity-40">
-          <span className="h-8 w-8 rounded-full border border-[#3E4046] bg-[#2B2D31] flex items-center justify-center text-[13px] font-semibold text-slate-400">
-            2
-          </span>
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Giai đoạn 2: Stages
-          </span>
-        </div>
-        <div className="flex-1 h-[1px] mx-4 bg-[#2D2E34]"></div>
-        <div className="flex items-center space-x-2.5 opacity-40">
-          <span className="h-8 w-8 rounded-full border border-[#3E4046] bg-[#2B2D31] flex items-center justify-center text-[13px] font-semibold text-slate-400">
-            3
-          </span>
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Giai đoạn 3: Modules
-          </span>
-        </div>
-      </div>
+      )}
       {/* Primary Stage 1 Form with Real-time Preview */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 relative z-10 items-start">
           
           {/* Left Column: Form Fields */}
           <div className="lg:col-span-2 space-y-6">
-            <div className="flex justify-between items-center pb-2 border-b border-[#2D2E34]">
+            <div className="flex justify-between items-center pb-2 border-b border-[#32343F]">
               <div className="flex items-center gap-3">
                 <button 
                   onClick={onCancel}
@@ -529,6 +542,18 @@ export default function CourseFormStage1({
                 </h4>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  {/* Original Price */}
+                  <div className="space-y-1.5 text-left">
+                    <label className="text-[11px] text-slate-400 font-bold uppercase block tracking-wider">Giá gốc hiển thị (originalPrice)</label>
+                    <input 
+                      type="number" 
+                      value={formOriginalPrice}
+                      onChange={(e) => setFormOriginalPrice(Math.max(0, parseInt(e.target.value) || 0))}
+                      placeholder="Ví dụ: 2000000 (Hiển thị gạch ngang)" 
+                      className="w-full bg-[#222227] border border-[#3E4046] rounded-[12px] px-3.5 py-2.5 text-[14px] text-white font-mono outline-none focus:border-[#8B5CF6] focus:ring-1 focus:ring-[#8B5CF6]"
+                    />
+                  </div>
+
                   {/* Price */}
                   <div className="space-y-1.5 text-left">
                     <label className="text-[11px] text-slate-400 font-bold uppercase block tracking-wider">Giá bán thực tế (price) *</label>
@@ -556,18 +581,6 @@ export default function CourseFormStage1({
                         </button>
                       ))}
                     </div>
-                  </div>
-
-                  {/* Original Price */}
-                  <div className="space-y-1.5">
-                    <label className="text-[11px] text-slate-400 font-bold uppercase block tracking-wider">Giá gốc hiển thị (originalPrice)</label>
-                    <input 
-                      type="number" 
-                      value={formOriginalPrice}
-                      onChange={(e) => setFormOriginalPrice(Math.max(0, parseInt(e.target.value) || 0))}
-                      placeholder="Ví dụ: 2000000 (Hiển thị gạch ngang)" 
-                      className="w-full bg-[#222227] border border-[#3E4046] rounded-[12px] px-3.5 py-2.5 text-[14px] text-white font-mono outline-none focus:border-[#8B5CF6] focus:ring-1 focus:ring-[#8B5CF6]"
-                    />
                   </div>
                 </div>
 
@@ -724,7 +737,7 @@ export default function CourseFormStage1({
             )}
 
             {/* Form Actions (Stage 1) */}
-            <div className="flex items-center justify-end space-x-3 pt-6 border-t border-[#2D2E34] sticky bottom-0 bg-[#18181C] pb-2 z-20">
+            <div className="flex items-center justify-end space-x-3 pt-6 border-t border-[#32343F] sticky bottom-0 bg-[#1E1F25] pb-2 z-20">
               <button 
                 type="button"
                 onClick={onCancel}
@@ -732,24 +745,44 @@ export default function CourseFormStage1({
               >
                 Hủy bỏ
               </button>
-              <button 
-                type="button"
-                onClick={() => handleSaveCourse('draft')}
-                className="bg-[#22C55E] hover:bg-[#1E9E49] text-white text-[13px] font-semibold px-6 py-2.5 rounded-[12px] cursor-pointer shadow-sm transition duration-150 active:scale-95"
-              >
-                Lưu &amp; Tiếp tục (Giai đoạn 2) →
-              </button>
+              {formCourseType === 'PAID_SCHEDULED' ? (
+                <>
+                  <button 
+                    type="button"
+                    onClick={() => handleSaveCourse('draft')}
+                    className="bg-[#6D4AFF]/10 border border-[#6D4AFF]/30 text-[#A78BFA] hover:bg-[#6D4AFF]/20 text-[13px] font-semibold px-6 py-2.5 rounded-[12px] cursor-pointer shadow-sm transition duration-150 active:scale-95"
+                  >
+                    Lưu bản nháp
+                  </button>
+                  <button 
+                    type="button"
+                    onClick={() => handleSaveCourse('pending_review')}
+                    className="bg-[#6D4AFF] hover:bg-[#5A3EE3] text-white text-[13px] font-semibold px-6 py-2.5 rounded-[12px] cursor-pointer shadow-sm transition duration-150 active:scale-95"
+                  >
+                    Gửi yêu cầu duyệt
+                  </button>
+                </>
+              ) : (
+                <button 
+                  type="button"
+                  onClick={() => handleSaveCourse('draft')}
+                  className="bg-[#6D4AFF] hover:bg-[#5A3EE3] text-white text-[13px] font-semibold px-6 py-2.5 rounded-[12px] cursor-pointer shadow-sm transition duration-150 active:scale-95"
+                >
+                  Lưu &amp; Tiếp tục (Giai đoạn 2) →
+                </button>
+              )}
             </div>
           </div>
 
           {/* Right Column: Real-time Live Preview Card */}
-          <div className="lg:col-span-1 space-y-4 lg:sticky lg:top-6 self-start bg-[#1F2023] border border-[#2E3035] p-5 rounded-[20px] shadow-2xl relative overflow-hidden text-slate-200">
+          <div className="lg:col-span-1 space-y-4 lg:sticky lg:top-6 self-start bg-[#252731] border border-[#32343F] p-5 rounded-[20px] shadow-2xl relative overflow-hidden text-slate-200">
             <div className="absolute top-0 right-0 w-32 h-32 bg-[#6D4AFF]/10 rounded-full blur-2xl pointer-events-none"></div>
 
             {/* Glowing indicator header */}
-            <div className="flex items-center justify-between pb-3 border-b border-[#2E3035]">
-              <span className="text-[11px] font-bold uppercase text-[#A78BFA] tracking-wider">
-                👁️ Xem trước thực tế
+            <div className="flex items-center justify-between pb-3 border-b border-[#32343F]">
+              <span className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase text-slate-400 tracking-widest">
+                <Eye className="w-3.5 h-3.5 text-slate-400 stroke-[1.6]" />
+                Xem trước thực tế
               </span>
               <span className="flex items-center space-x-1.5 text-[10px] font-semibold text-[#22C55E] bg-[#22C55E]/10 px-2.5 py-0.5 rounded-full border border-[#22C55E]/20">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#22C55E] animate-pulse"></span>
@@ -769,8 +802,8 @@ export default function CourseFormStage1({
 
               return (
                 <div className="space-y-4 pt-1">
-                  <div className="border border-[#2E3035] rounded-[20px] overflow-hidden hover:border-[#6D4AFF]/20 transition-all duration-300 shadow-xl bg-[#18181C] flex flex-col justify-between max-w-sm mx-auto text-left">
-                    <div className="h-32 relative flex items-center justify-center overflow-hidden shrink-0 border-b border-[#2E3035] bg-[#222227]">
+                  <div className="border border-[#32343F] rounded-[20px] overflow-hidden hover:border-[#6D4AFF]/20 transition-all duration-300 shadow-xl bg-[#1E1F25] flex flex-col justify-between max-w-sm mx-auto text-left">
+                    <div className="h-32 relative flex items-center justify-center overflow-hidden shrink-0 border-b border-[#32343F] bg-[#262730]">
                       {formImageUrl ? (
                         <img 
                           src={formImageUrl} 
@@ -829,24 +862,50 @@ export default function CourseFormStage1({
                         <p className="text-[12px] text-slate-400 leading-normal line-clamp-2 min-h-[36px]">
                           {formDescription || 'Mô tả chi tiết khóa học sẽ xuất hiện ở đây để học viên có thể xem trước...'}
                         </p>
-                        <div className="flex items-center justify-between text-[11px] text-slate-500 border-t border-[#2E3035] pt-2">
+
+                        {/* Input requirements preview */}
+                        {formRequirementsList.length > 0 && (
+                          <div className="pt-2 border-t border-[#32343F] space-y-1">
+                            <span className="text-[10px] font-bold text-[#A78BFA] uppercase tracking-wider block">Yêu cầu đầu vào:</span>
+                            <ul className="space-y-0.5 pl-1.5 text-[10.5px] text-slate-400">
+                              {formRequirementsList.map((req, idx) => (
+                                <li key={idx} className="flex items-start gap-1">
+                                  <span className="text-[#A78BFA] text-[9px] mt-0.5">✓</span>
+                                  <span className="truncate leading-tight">{req}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                        <div className="flex items-center justify-between text-[11px] text-slate-500 border-t border-[#32343F] pt-2">
                           <span>GV: <strong className="text-slate-200">Giáo viên Demo</strong></span>
-                          <span className="flex items-center gap-1 font-mono">
-                            <span className="text-[#A78BFA] font-bold">★ 5.0</span>
-                            <span>•</span>
-                            <span>👤 0</span>
+                          <span className="flex items-center gap-2 font-mono">
+                            <span className="flex items-center gap-0.5 text-slate-500 font-bold">
+                              <Star className="w-3 h-3 text-slate-500 fill-none" />
+                              0
+                            </span>
+                            <span className="text-slate-600">•</span>
+                            <span className="flex items-center gap-0.5 text-slate-500">
+                              <Users className="w-3 h-3 text-slate-500" />
+                              0
+                            </span>
                           </span>
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between pt-2.5 border-t border-[#2E3035]">
-                        <div className="text-[12px] text-slate-400 space-x-1">
-                          <span>⏱ <strong className="font-mono text-slate-200 font-semibold">{formDuration}</strong> giờ học</span>
+                      <div className="flex items-center justify-between pt-2.5 border-t border-[#32343F]">
+
+                        <div className="text-[12px] text-slate-400 flex items-center gap-1">
+                          <Clock className="w-3.5 h-3.5 text-slate-400" />
+                          <span><strong className="font-mono text-slate-200 font-semibold">{formDuration}</strong> giờ học</span>
                         </div>
                         
                         <div className="text-[13px] font-bold">
                           {formCourseType === 'FREE_CONTENT' ? (
-                            <span className="text-[#22C55E] uppercase tracking-wider">Miễn phí</span>
+                            <span className="text-[10px] font-extrabold uppercase tracking-widest bg-[#6D4AFF]/10 text-[#A78BFA] border border-[#6D4AFF]/20 px-2 py-0.5 rounded-[6px]">
+                              Miễn phí
+                            </span>
                           ) : (
                             <span className="text-[#A78BFA] font-mono">{formPrice.toLocaleString('vi-VN')} đ</span>
                           )}
