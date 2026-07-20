@@ -8,6 +8,7 @@ import { setGlobalCourses } from './coursesData';
 // Extracted Sub-Components
 import CourseCatalog from './CourseCatalog';
 import CoursePlayer from './CoursePlayer';
+import CourseDetailCheckout from './CourseDetailCheckout';
 
 // Teacher stage components
 import CourseFormStage1 from '../ManageTeacher/CourseFormStage1';
@@ -16,7 +17,7 @@ import CurriculumBuilderStage3 from '../ManageTeacher/CurriculumBuilderStage3';
 import ExamBuilder from '../ManageTeacher/ExamBuilder';
 
 export default function Course() {
-  const { selectedCourse, setHideSidebar } = useAppStore();
+  const { selectedCourse, setSelectedCourse, setHideSidebar } = useAppStore();
   const { user } = useAuthStore();
   
   const [courses, setCourses] = useState<CourseItem[]>([]);
@@ -34,8 +35,10 @@ export default function Course() {
     moduleType: string;
   } | null>(null);
 
-  const fetchCourses = async () => {
-    setLoading(true);
+  const [checkoutCourse, setCheckoutCourse] = useState<CourseItem | null>(null);
+
+  const fetchCourses = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await courseService.getCourses();
       console.log("=== fetchCourses Result ===", res);
@@ -44,12 +47,12 @@ export default function Course() {
     } catch (err) {
       console.error('Failed to load courses:', err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchCourses();
+    fetchCourses(false);
   }, []);
 
   useEffect(() => {
@@ -79,6 +82,13 @@ export default function Course() {
 
   const [activeCourseDetail, setActiveCourseDetail] = useState<CourseItem | null>(null);
   const [courseDetailLoading, setCourseDetailLoading] = useState(false);
+  const [forceShowPlayer, setForceShowPlayer] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!selectedCourse) {
+      setForceShowPlayer(null);
+    }
+  }, [selectedCourse]);
 
   useEffect(() => {
     if (selectedCourse) {
@@ -116,7 +126,43 @@ export default function Course() {
 
   // Show course player when a course is selected (takes priority)
   if (activeCourseDetail) {
+    if (activeCourseDetail.courseType === 'PAID_SCHEDULED' && forceShowPlayer !== activeCourseDetail.id) {
+      return (
+        <div className="flex-grow overflow-y-auto p-6 space-y-6">
+          <CourseDetailCheckout 
+            course={activeCourseDetail}
+            onBack={() => {
+              setSelectedCourse(null);
+              setActiveCourseDetail(null);
+              setForceShowPlayer(null);
+            }}
+            onEnrollSuccess={() => fetchCourses(true)}
+            onGoToStudy={(courseId) => {
+              setForceShowPlayer(courseId);
+            }}
+          />
+        </div>
+      );
+    }
     return <CoursePlayer selectedCourseObj={activeCourseDetail} onEnrollmentChanged={fetchCourses} />;
+  }
+
+  // Show course checkout details page when a priced course is selected for buy
+  if (checkoutCourse) {
+    return (
+      <div className="flex-grow overflow-y-auto p-6 space-y-6">
+        <CourseDetailCheckout 
+          course={checkoutCourse}
+          onBack={() => setCheckoutCourse(null)}
+          onEnrollSuccess={() => fetchCourses(true)}
+          onGoToStudy={(courseId) => {
+            setCheckoutCourse(null);
+            setSelectedCourse(courseId);
+            setForceShowPlayer(courseId);
+          }}
+        />
+      </div>
+    );
   }
 
   // Stage 1 - Create / Edit form
@@ -194,6 +240,12 @@ export default function Course() {
         user={user}
         onCreateCourse={() => setActiveTeacherView('create-form')}
         onEnrollmentChanged={fetchCourses}
+        onCheckout={setCheckoutCourse}
+        onSelectCourse={(courseId) => {
+          // Clear checkout state so the success/chat screen doesn't persist
+          setCheckoutCourse(null);
+          setSelectedCourse(courseId);
+        }}
       />
     </div>
   );

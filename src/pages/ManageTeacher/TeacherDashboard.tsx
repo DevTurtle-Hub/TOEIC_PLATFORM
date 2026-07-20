@@ -3,6 +3,9 @@ import {
   BookOpen, Users, FileText, TrendingUp, Bell, PlusCircle
 } from 'lucide-react';
 import { type CourseItem } from '../Course/types';
+import { useTeacherNotifications, useNotificationStore } from '@/store/notificationStore';
+import { NOTIFICATION_TYPE_COLORS, NOTIFICATION_TYPE_LABELS } from '@/types/notification.types';
+import { notificationService } from '@/services/notification.service';
 
 interface TeacherDashboardProps {
   courses: CourseItem[];
@@ -89,33 +92,66 @@ export default function TeacherDashboard({
   const publishedCourses = courses.filter(c => c.status === 'published').length;
   const draftCourses = courses.filter(c => c.status === 'draft' || c.status === 'pending_review').length;
   
-  const totalStudents = courses.reduce((acc, c) => acc + (c.studentsCount || 0), 0) + 120; // 120 is mock base
-  const totalExams = 18; // Mock value
+  const totalStudents = courses.reduce((acc, c) => acc + (c.studentsCount || 0), 0) + 120;
+  const totalExams = 18;
 
-  // System notifications mock data
-  const notifications = [
-    {
-      id: 'notif-1',
-      type: 'success',
-      title: 'Kết quả làm bài mới',
-      message: 'Học viên Nguyễn Văn An vừa hoàn thành bài thi thử Part 5 đạt 95/100 điểm.',
-      time: '10 phút trước'
-    },
-    {
-      id: 'notif-3',
-      type: 'info',
-      title: 'Yêu cầu phản hồi mới',
-      message: 'Bạn có yêu cầu phản hồi bài viết Writing Part 8 từ học viên Trần Thị Mai.',
-      time: '2 giờ trước'
-    },
-    {
-      id: 'notif-4',
-      type: 'alert',
-      title: 'Thông báo hệ thống',
-      message: 'Thông báo hệ thống: Bảo trì định kỳ máy chủ thi thử lúc 23:00 tối nay.',
-      time: '5 giờ trước'
+  // Live teacher notifications from store
+  const teacherNotifs = useTeacherNotifications();
+  const { markRead, markAllRead, deleteNotification, deleteAllNotifications, selectNotificationForView } = useNotificationStore();
+
+  const formatRelativeTime = (dateStr: string) => {
+    const now = new Date();
+    const date = new Date(dateStr);
+    const diffMs = now.getTime() - date.getTime();
+    const diffMin = Math.floor(diffMs / 60000);
+    if (diffMin < 1) return 'Vừa xong';
+    if (diffMin < 60) return `${diffMin} phút trước`;
+    const diffHour = Math.floor(diffMin / 60);
+    if (diffHour < 24) return `${diffHour} giờ trước`;
+    const diffDay = Math.floor(diffHour / 24);
+    if (diffDay < 7) return `${diffDay} ngày trước`;
+    return date.toLocaleDateString('vi-VN');
+  };
+
+  const handleTeacherNotifClick = async (notifId: number) => {
+    try {
+      await notificationService.markAsRead(notifId);
+      markRead(notifId);
+    } catch { /* ignore */ }
+  };
+
+  const handleTeacherMarkAllRead = async () => {
+    try {
+      await notificationService.markAllAsRead();
+      markAllRead();
+    } catch { /* ignore */ }
+  };
+
+  const handleTeacherDeleteAll = async () => {
+    try {
+      await notificationService.deleteAllNotifications();
+      deleteAllNotifications();
+    } catch { /* ignore */ }
+  };
+
+  const handleTeacherDeleteNotif = async (e: React.MouseEvent, notifId: number) => {
+    e.stopPropagation();
+    try {
+      await notificationService.deleteNotification(notifId);
+      deleteNotification(notifId);
+    } catch { /* ignore */ }
+  };
+
+  const handleTeacherViewNotif = async (e: React.MouseEvent, notif: any) => {
+    e.stopPropagation();
+    selectNotificationForView(notif);
+    if (!notif.read) {
+      try {
+        await notificationService.markAsRead(notif.notificationId);
+        markRead(notif.notificationId);
+      } catch { /* ignore */ }
     }
-  ];
+  };
 
   return (
     <div className="space-y-6 text-left animate-fadeIn">
@@ -487,44 +523,95 @@ export default function TeacherDashboard({
           
           {/* Notifications Panel */}
           <div className="space-y-4 text-left">
-            <h3 className="text-[13.5px] font-black text-[#111827] uppercase tracking-wider flex items-center gap-1.5">
-              <Bell className="w-4 h-4 text-slate-500" />
-              Thông báo từ hệ thống
-            </h3>
-            
-            <div className="space-y-3">
-              {notifications.map(notif => {
-                const borderLeftColor = 
-                  notif.type === 'success' ? 'border-l-[#6D4AFF]' :
-                  notif.type === 'warning' ? 'border-l-[#F59E0B]' :
-                  notif.type === 'info' ? 'border-l-[#3B82F6]' :
-                  'border-l-rose-500';
-
-                const hoverTitleColor = 
-                  notif.type === 'success' ? 'group-hover:text-[#6D4AFF]' :
-                  notif.type === 'warning' ? 'group-hover:text-[#F59E0B]' :
-                  notif.type === 'info' ? 'group-hover:text-[#3B82F6]' :
-                  'group-hover:text-rose-500';
-
-                return (
-                  <div 
-                    key={notif.id} 
-                    className={`p-4 rounded-[16px] bg-white border border-[#E5E7EB] border-l-4 ${borderLeftColor} shadow-sm hover:shadow transition-all duration-150 relative group`}
+            <div className="flex items-center justify-between">
+              <h3 className="text-[13.5px] font-black text-[#111827] uppercase tracking-wider flex items-center gap-1.5">
+                <Bell className="w-4 h-4 text-slate-500" />
+                Hoạt động gần đây
+              </h3>
+              <div className="flex items-center gap-2">
+                {teacherNotifs.filter(n => !n.read).length > 0 && (
+                  <button
+                    onClick={handleTeacherMarkAllRead}
+                    className="text-[10px] font-bold text-[#6D4AFF] hover:text-[#5A3EE3] cursor-pointer transition-colors"
                   >
-                    <div className="space-y-1">
-                      <h4 className={`font-bold text-[14px] text-[#111827] ${hoverTitleColor} transition-colors`}>
-                        {notif.title}
-                      </h4>
-                      <p className="text-[13px] text-[#4B5563] leading-relaxed">
-                        {notif.message}
-                      </p>
-                      <span className="text-[11px] block text-[#9CA3AF] font-medium font-mono">
-                        {notif.time}
-                      </span>
+                    Đọc tất cả
+                  </button>
+                )}
+                {teacherNotifs.length > 0 && (
+                  <button
+                    onClick={handleTeacherDeleteAll}
+                    className="text-[10px] font-bold text-red-500 hover:text-red-650 cursor-pointer transition-colors"
+                  >
+                    Xóa tất cả
+                  </button>
+                )}
+              </div>
+            </div>
+            
+            <div className="space-y-3 max-h-[400px] overflow-y-auto scrollbar-none">
+              {teacherNotifs.length === 0 ? (
+                <div className="p-6 rounded-[16px] bg-white border border-[#E5E7EB] text-center">
+                  <div className="text-2xl mb-2">📡</div>
+                  <p className="text-[13px] text-[#9CA3AF] font-medium">Chưa có hoạt động nào.</p>
+                  <p className="text-[11px] text-[#D1D5DB] mt-1">Các thay đổi khóa học và học viên mới sẽ xuất hiện ở đây.</p>
+                </div>
+              ) : (
+                teacherNotifs.slice(0, 8).map(notif => {
+                  const borderColor = NOTIFICATION_TYPE_COLORS[notif.type] || '#6D4AFF';
+                  const label = NOTIFICATION_TYPE_LABELS[notif.type] || notif.type;
+                  return (
+                    <div 
+                      key={notif.notificationId}
+                      onClick={() => handleTeacherNotifClick(notif.notificationId)}
+                      className={`p-4 rounded-[16px] border border-[#E5E7EB] border-l-4 shadow-sm hover:shadow transition-all duration-150 relative group cursor-pointer ${
+                        notif.read ? 'bg-white' : 'bg-[#F8F7FF]'
+                      }`}
+                      style={{ borderLeftColor: borderColor }}
+                    >
+                      {!notif.read && (
+                        <span className="absolute top-3 right-3 h-2 w-2 rounded-full animate-pulse" style={{ backgroundColor: borderColor }} />
+                      )}
+                      <div className="space-y-1 pr-14">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="text-[8px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded-[4px] text-white shrink-0"
+                            style={{ backgroundColor: borderColor }}
+                          >
+                            {label}
+                          </span>
+                          <h4 className="font-bold text-[13px] text-[#111827] group-hover:opacity-80 transition-colors truncate">
+                            {notif.title}
+                          </h4>
+                        </div>
+                        <p className="text-[12px] text-[#4B5563] leading-relaxed line-clamp-2">
+                          {notif.message}
+                        </p>
+                        <span className="text-[10px] block text-[#9CA3AF] font-medium font-mono">
+                          {formatRelativeTime(notif.createdAt)}
+                        </span>
+                      </div>
+
+                      {/* Hover actions */}
+                      <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity duration-150 bg-inherit pl-2">
+                        <button
+                          onClick={(e) => handleTeacherViewNotif(e, notif)}
+                          className="text-[10px] bg-[#6D4AFF] hover:bg-[#5A3EE3] text-white px-2 py-1 rounded-[6px] font-bold shadow-sm transition cursor-pointer"
+                          title="Xem chi tiết"
+                        >
+                          Xem
+                        </button>
+                        <button
+                          onClick={(e) => handleTeacherDeleteNotif(e, notif.notificationId)}
+                          className="text-[10px] bg-red-500 hover:bg-red-650 text-white px-2 py-1 rounded-[6px] font-bold shadow-sm transition cursor-pointer"
+                          title="Xóa thông báo"
+                        >
+                          Xóa
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })
+              )}
             </div>
           </div>
 

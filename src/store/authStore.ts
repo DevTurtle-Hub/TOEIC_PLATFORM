@@ -14,6 +14,7 @@ export interface User {
   lastLoginAt?: string | null;
   createdAt?: string;
   provider?: string;
+  teacherId?: number | null;
 }
 
 interface AuthState {

@@ -1053,7 +1053,7 @@ export default function CoursePlayer({ selectedCourseObj, onEnrollmentChanged }:
                   </span>
                   <span className="flex items-center gap-1.5">
                     <Award className="w-4 h-4 text-[#9CA3AF] shrink-0" />
-                    <strong className="text-[#374151] font-semibold">{selectedCourseObj.rating}</strong> đánh giá
+                    <strong className="text-[#374151] font-semibold">{selectedCourseObj.rating ?? 5.0}</strong> đánh giá
                   </span>
                 </div>
               </div>

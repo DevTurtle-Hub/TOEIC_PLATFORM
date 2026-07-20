@@ -9,12 +9,15 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { type CourseItem } from './types';
+import { CourseCard } from './CourseCard';
 
 interface CourseCatalogProps {
   courses: CourseItem[];
   user: any;
   onCreateCourse: () => void;
   onEnrollmentChanged?: () => void;
+  onCheckout?: (course: CourseItem) => void;
+  onSelectCourse?: (courseId: number) => void;
 }
 
 const getFilterButtonStyles = (active: boolean) => {
@@ -23,8 +26,12 @@ const getFilterButtonStyles = (active: boolean) => {
     : 'text-[#6B7280] hover:text-[#111827]';
 };
 
-export default function CourseCatalog({ courses, user, onCreateCourse, onEnrollmentChanged }: CourseCatalogProps) {
+export default function CourseCatalog({ courses, user, onCreateCourse, onEnrollmentChanged, onCheckout, onSelectCourse: onSelectCourseProp }: CourseCatalogProps) {
   const { setSelectedCourse } = useAppStore();
+  const handleSelectCourse = (courseId: number) => {
+    if (onSelectCourseProp) onSelectCourseProp(courseId);
+    setSelectedCourse(courseId);
+  };
   
   // Filters State
   const [activeFilter, setActiveFilter] = useState<'ALL' | 'MY_COURSES' | 'VOCABULARY' | 'GRAMMAR' | 'LISTENING' | 'READING' | 'FULL_SKILL'>('ALL');
@@ -242,109 +249,16 @@ export default function CourseCatalog({ courses, user, onCreateCourse, onEnrollm
       {paginatedCourses.length > 0 ? (
         viewMode === 'grid' ? (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
-            {paginatedCourses.map((course) => {
-              return (
-                <div 
-                  key={course.id}
-                  className="bg-white border border-[#E5E7EB] rounded-[20px] shadow-premium overflow-hidden flex flex-col justify-between h-full group text-left"
-                >
-                  <div className="h-28 relative flex items-center justify-center overflow-hidden shrink-0 border-b border-[#E5E7EB]">
-                    <img 
-                      src={course.imageUrl} 
-                      alt={course.title} 
-                      className="absolute inset-0 w-full h-full object-cover transition-transform duration-300"
-                      onError={(e) => {
-                        e.currentTarget.src = '/toeic_600_cover.svg';
-                      }}
-                    />
-                    <div className="absolute inset-0 bg-slate-900/10"></div>
-
-                    {/* Floating Marketing Badge (Top Left) */}
-                    {course.tags && course.tags.length > 0 && (
-                      <div className="absolute top-2 left-2 z-20 flex flex-col gap-1">
-                        {course.tags.map((t, idx) => (
-                          <span key={idx} className="text-[10px] font-semibold px-2 py-0.5 rounded-[999px] border border-[#6D4AFF]/15 bg-[#6D4AFF]/8 text-[#6D4AFF] uppercase tracking-wider shadow-sm">
-                            {t.replace('_', ' ')}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Floating Type (Top Right) */}
-                    <div className="absolute top-2 right-2 z-20">
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-[999px] bg-slate-100 border border-slate-200 text-[#4B5563] uppercase tracking-wider">
-                        {course.contentType.replace('_', ' ')}
-                      </span>
-                    </div>
-
-                    {/* Banner Overlay Info */}
-                    <div className="relative text-center z-10 p-3 mt-4">
-                      <span className="text-[10px] font-semibold uppercase px-2.5 py-0.5 rounded-[999px] bg-[#6D4AFF] text-white shadow-sm">
-                        {course.toeicBand}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="p-4 space-y-4 flex-1 flex flex-col justify-between">
-                    <div className="space-y-2">
-                      <h4 className="font-bold text-[15px] text-[#111827] line-clamp-1">
-                        {course.title}
-                      </h4>
-                      <p className="text-[13px] text-[#4B5563] leading-relaxed line-clamp-2 text-left">
-                        {course.description}
-                      </p>
-                      <div className="flex items-center justify-between text-[11px] border-t border-[#E5E7EB] pt-2 mt-2 text-[#6B7280]">
-                        <span>GV: <strong className="font-semibold text-[#4B5563]">{course.teacher}</strong></span>
-                        <span className="text-[#6D4AFF] font-bold">★ {course.rating}</span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-2.5 border-t border-[#E5E7EB] mt-auto">
-                      <div className="text-[13px] text-[#6B7280]">
-                        <span>⏱ <strong className="font-mono text-[#4B5563]">{course.durationHours}</strong> giờ</span>
-                      </div>
-                      
-                      {(() => {
-                        const isEnrolled = course.enrolledStudents?.some(s => s.email === user?.email);
-                        if (isEnrolled) {
-                          return (
-                            <button 
-                              onClick={() => setSelectedCourse(course.id)}
-                              className="bg-[#10B981] hover:bg-[#059669] text-white text-[13px] font-semibold px-3.5 py-1.5 rounded-[12px] cursor-pointer transition-all duration-150 active:scale-[0.98] shadow-sm"
-                            >
-                              Học ngay
-                            </button>
-                          );
-                        }
-                        return (
-                          <button 
-                            onClick={async () => {
-                              if (!user) {
-                                alert('Vui lòng đăng nhập để đăng ký khóa học!');
-                                window.location.href = '/login';
-                                return;
-                              }
-                              try {
-                                await courseService.enrollCourse(course.id);
-                                alert('Bạn đã đăng ký khóa học thành công!');
-                                if (onEnrollmentChanged) {
-                                  onEnrollmentChanged();
-                                }
-                              } catch (err) {
-                                alert('Đăng ký thất bại: ' + (err as Error).message);
-                              }
-                            }}
-                            className="bg-[#6D4AFF] hover:bg-[#5A3EE3] text-white text-[13px] font-semibold px-3.5 py-1.5 rounded-[12px] cursor-pointer transition-all duration-150 active:scale-[0.98] shadow-sm"
-                          >
-                            Đăng ký ngay
-                          </button>
-                        );
-                      })()}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+            {paginatedCourses.map((course) => (
+              <CourseCard
+                key={course.id}
+                course={course}
+                user={user}
+                onCheckout={onCheckout}
+                onEnrollmentChanged={onEnrollmentChanged}
+                onSelectCourse={(courseId) => handleSelectCourse(courseId)}
+              />
+            ))}
           </div>
         ) : (
           /* Compact List view showing fields */
@@ -392,6 +306,24 @@ export default function CourseCatalog({ courses, user, onCreateCourse, onEnrollm
                       {/* Description */}
                       <p className="text-[12.5px] text-[#6B7280] leading-relaxed line-clamp-2">{course.description}</p>
 
+                      {/* Requirements */}
+                      {(() => {
+                        let parsedReqs: string[] = [];
+                        try {
+                          if (course.requirements) {
+                            const parsed = JSON.parse(course.requirements);
+                            parsedReqs = Array.isArray(parsed) ? parsed : [course.requirements];
+                          }
+                        } catch (e) {
+                          parsedReqs = course.requirements ? [course.requirements] : [];
+                        }
+                        return (
+                          <div className="text-[11px] text-[#6B7280] font-medium mt-1">
+                            📝 <span className="font-semibold">Yêu cầu đầu vào:</span> <span className="text-[#4B5563]">{parsedReqs.length > 0 ? parsedReqs.join(', ') : 'Không có'}</span>
+                          </div>
+                        );
+                      })()}
+
                       {/* Stats row */}
                       <div className="flex flex-wrap items-center gap-3 pt-1">
                         <span className="flex items-center gap-1 text-[12px] text-[#6B7280]">
@@ -418,43 +350,66 @@ export default function CourseCatalog({ courses, user, onCreateCourse, onEnrollm
                     </div>
 
                     {/* Right: Action */}
-                    <div className="shrink-0 flex md:flex-col items-center md:items-end justify-between md:justify-center gap-3">
-                      {course.price != null && (
-                        <div className="text-right">
-                          {course.price === 0 ? (
-                            <span className="text-[13px] font-bold text-[#374151]">Miễn phí</span>
-                          ) : (
-                            <span className="text-[13px] font-bold text-[#374151]">{course.price.toLocaleString()}đ</span>
-                          )}
-                        </div>
-                      )}
-                      {isEnrolled ? (
-                        <button
-                          onClick={() => setSelectedCourse(course.id)}
-                          className="bg-[#111827] hover:bg-[#1F2937] text-white text-[12.5px] font-semibold px-4 py-1.5 rounded-xl cursor-pointer transition-all duration-150 active:scale-[0.98] whitespace-nowrap"
-                        >
-                          Học ngay
-                        </button>
-                      ) : (
-                        <button
-                          onClick={async () => {
-                            if (!user) {
-                              alert('Vui lòng đăng nhập để đăng ký khóa học!');
-                              window.location.href = '/login';
-                              return;
+                    <div className="shrink-0 flex flex-col items-end gap-1.5 justify-center">
+                      <button
+                        onClick={async () => {
+                          if (isEnrolled) {
+                            handleSelectCourse(course.id);
+                            return;
+                          }
+                          if (!user) {
+                            alert('Vui lòng đăng nhập để đăng ký khóa học!');
+                            window.location.href = '/login';
+                            return;
+                          }
+                          if (course.courseType === 'PAID_SCHEDULED') {
+                            if (onCheckout) {
+                              onCheckout(course);
                             }
-                            try {
-                              await courseService.enrollCourse(course.id);
-                              alert('Bạn đã đăng ký khóa học thành công!');
-                              if (onEnrollmentChanged) onEnrollmentChanged();
-                            } catch (err) {
-                              alert('Đăng ký thất bại: ' + (err as Error).message);
-                            }
-                          }}
-                          className="bg-[#111827] hover:bg-[#1F2937] text-white text-[12.5px] font-semibold px-4 py-1.5 rounded-xl cursor-pointer transition-all duration-150 active:scale-[0.98] whitespace-nowrap"
-                        >
-                          Đăng ký ngay
-                        </button>
+                            return;
+                          }
+                          try {
+                            await courseService.enrollCourse(course.id);
+                            alert('Bạn đã đăng ký khóa học thành công!');
+                            if (onEnrollmentChanged) onEnrollmentChanged();
+                          } catch (err) {
+                            alert('Đăng ký thất bại: ' + (err as Error).message);
+                          }
+                        }}
+                        className={`text-[12.5px] font-semibold px-4 py-2 rounded-xl cursor-pointer transition-all duration-150 active:scale-[0.98] whitespace-nowrap min-w-[95px] flex items-center justify-center ${
+                          isEnrolled 
+                            ? 'bg-[#10B981] hover:bg-[#059669] text-white' 
+                            : 'bg-[#111827] hover:bg-[#1F2937] text-white'
+                        }`}
+                      >
+                        {isEnrolled 
+                          ? 'Học ngay' 
+                          : (course.courseType === 'PAID_SCHEDULED' ? 'Mua ngay' : 'Đăng ký ngay')}
+                      </button>
+
+                      {course.courseType === 'PAID_SCHEDULED' ? (() => {
+                        const displayPrice = course.originalPrice 
+                          ? Math.min(course.price, course.originalPrice) 
+                          : course.price;
+                        const displayOriginalPrice = course.originalPrice 
+                          ? Math.max(course.price, course.originalPrice) 
+                          : undefined;
+                        return (
+                          <div className="flex items-center gap-1.5 text-right text-[11px] mt-0.5 leading-none pr-1 select-none">
+                            {displayOriginalPrice && displayOriginalPrice > displayPrice && (
+                              <span className="text-slate-400 line-through font-mono">
+                                {displayOriginalPrice.toLocaleString('vi-VN')}đ
+                              </span>
+                            )}
+                            <span className="text-[#6D4AFF] font-extrabold font-mono text-[11.5px]">
+                              {displayPrice.toLocaleString('vi-VN')}đ
+                            </span>
+                          </div>
+                        );
+                      })() : (
+                        course.price === 0 && (
+                          <span className="text-[11px] font-bold text-[#22C55E] uppercase tracking-wider pr-1">Miễn phí</span>
+                        )
                       )}
                     </div>
                   </div>
@@ -486,31 +441,50 @@ export default function CourseCatalog({ courses, user, onCreateCourse, onEnrollm
         </div>
       )}
 
-      {/* Pagination Controls */}
-      {totalPages > 1 && (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-slate-900/60 mt-6 pb-6">
-          <p className="text-[10px] text-slate-400 font-semibold">
-            Hiển thị <strong className="text-slate-300">{startIndex + 1} - {Math.min(endIndex, filteredCourses.length)}</strong> trên tổng số <strong className="text-slate-300">{filteredCourses.length}</strong> khóa học
+      {/* Pagination Controls (Always visible when there are courses) */}
+      {filteredCourses.length > 0 && (
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-[#E5E7EB] mt-6 pb-4">
+          <p className="text-[12px] text-[#6B7280] font-medium">
+            Hiển thị <strong className="text-[#111827]">{startIndex + 1} - {Math.min(endIndex, filteredCourses.length)}</strong> trên tổng số <strong className="text-[#111827]">{filteredCourses.length}</strong> khóa học
           </p>
           
-          <div className="flex items-center space-x-1.5">
+          <div className="flex items-center gap-1.5">
             <button
               onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
               disabled={currentPage === 1}
-              className={`px-3 py-1.5 rounded-xl border text-[10px] font-bold transition-all duration-205 cursor-pointer ${
-                currentPage === 1 ? 'border-slate-850 bg-slate-900/10 text-slate-600 opacity-40 cursor-not-allowed pointer-events-none' : 'border-slate-800 bg-slate-900/40 text-slate-455 hover:text-white'
+              className={`px-3 py-1.5 rounded-xl border text-[12px] font-bold transition-all cursor-pointer ${
+                currentPage === 1 
+                  ? 'border-slate-200 bg-slate-50 text-slate-300 cursor-not-allowed' 
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-[#6D4AFF] shadow-sm'
               }`}
             >
-              ← Trước
+              ‹ Trước
             </button>
+            
+            {Array.from({ length: Math.max(totalPages, 1) }, (_, i) => i + 1).map(page => (
+              <button
+                key={page}
+                onClick={() => setCurrentPage(page)}
+                className={`w-8 h-8 rounded-xl text-[12px] font-bold transition-all cursor-pointer flex items-center justify-center ${
+                  currentPage === page
+                    ? 'bg-[#6D4AFF] text-white shadow-sm font-extrabold'
+                    : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-[#6D4AFF]'
+                }`}
+              >
+                {page}
+              </button>
+            ))}
+
             <button
-              onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-              disabled={currentPage === totalPages}
-              className={`px-3 py-1.5 rounded-xl border text-[10px] font-bold transition-all duration-205 cursor-pointer ${
-                currentPage === totalPages ? 'border-slate-850 bg-slate-900/10 text-slate-600 opacity-40 cursor-not-allowed pointer-events-none' : 'border-slate-800 bg-slate-900/40 text-slate-455 hover:text-white'
+              onClick={() => setCurrentPage(prev => Math.min(prev + 1, Math.max(totalPages, 1)))}
+              disabled={currentPage === totalPages || totalPages <= 1}
+              className={`px-3 py-1.5 rounded-xl border text-[12px] font-bold transition-all cursor-pointer ${
+                currentPage === totalPages || totalPages <= 1
+                  ? 'border-slate-200 bg-slate-50 text-slate-300 cursor-not-allowed' 
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-[#6D4AFF] shadow-sm'
               }`}
             >
-              Sau →
+              Sau ›
             </button>
           </div>
         </div>
