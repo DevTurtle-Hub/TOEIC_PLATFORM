@@ -25,6 +25,7 @@ export interface UserProfileData {
 }
 
 export interface TeacherProfileData {
+  [x: string]: any;
   teacherId?: number;
   userId?: number;
   email?: string;

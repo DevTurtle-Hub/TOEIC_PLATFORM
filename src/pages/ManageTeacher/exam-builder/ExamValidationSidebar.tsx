@@ -61,7 +61,7 @@ export default function ExamValidationSidebar({
           {/* Progress bar */}
           <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden mt-1.5">
             <div 
-              className="bg-indigo-600 h-full rounded-full transition-all duration-300"
+              className="bg-slate-700 h-full rounded-full transition-all duration-300"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
@@ -71,9 +71,9 @@ export default function ExamValidationSidebar({
         <button
           type="button"
           onClick={onOpenPreview}
-          className="w-full py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 hover:text-indigo-800 rounded-lg text-[11px] font-bold border border-indigo-100 transition active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
+          className="w-full py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-[11px] font-bold border border-slate-200 transition active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
         >
-          <Info className="w-3.5 h-3.5" />
+          <Info className="w-3.5 h-3.5 text-slate-600" />
           Mở Preview đề thi
         </button>
       </div>
@@ -101,15 +101,15 @@ export default function ExamValidationSidebar({
               >
                 <div className="shrink-0 mt-0.5">
                   {isError 
-                    ? <AlertCircle className="w-3.5 h-3.5 text-rose-500" /> 
-                    : <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
+                    ? <AlertCircle className="w-3.5 h-3.5 text-slate-600" /> 
+                    : <AlertTriangle className="w-3.5 h-3.5 text-slate-600" />
                   }
                 </div>
 
                 <div className="min-w-0 flex-grow">
                   <div className="flex items-center justify-between">
                     <span className={`text-[9px] font-bold uppercase px-1 py-0.2 rounded font-mono ${
-                      isError ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'
+                      isError ? 'bg-slate-200 text-slate-800' : 'bg-slate-200 text-slate-800'
                     }`}>
                       {getPartLabel(err.partNum)}
                     </span>
@@ -125,8 +125,8 @@ export default function ExamValidationSidebar({
 
           {errors.length === 0 && (
             <div className="py-8 text-center flex flex-col items-center justify-center gap-2">
-              <div className="w-9 h-9 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                <CheckCircle className="w-5 h-5" />
+              <div className="w-9 h-9 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center">
+                <CheckCircle className="w-5 h-5 text-slate-700" />
               </div>
               <div>
                 <p className="text-[11.5px] font-bold text-slate-800">Không tìm thấy lỗi nào!</p>

@@ -27,7 +27,10 @@ export type NotificationType =
   | "STUDENT_ENROLLED"
   | "FRIEND_REQUEST_RECEIVED"
   | "FRIEND_REQUEST_ACCEPTED"
-  | "FRIEND_REQUEST_REJECTED";
+  | "FRIEND_REQUEST_REJECTED"
+  | "EXAM_SUBMITTED"
+  | "EXAM_EXPIRED"
+  | "EXAM_ATTEMPT_LIMIT_REACHED";
 
 // Types to show on the Home activity feed
 export const HOME_NOTIFICATION_TYPES: NotificationType[] = [
@@ -41,6 +44,9 @@ export const HOME_NOTIFICATION_TYPES: NotificationType[] = [
   "FRIEND_REQUEST_RECEIVED",
   "FRIEND_REQUEST_ACCEPTED",
   "FRIEND_REQUEST_REJECTED",
+  "EXAM_SUBMITTED",
+  "EXAM_EXPIRED",
+  "EXAM_ATTEMPT_LIMIT_REACHED",
 ];
 
 // Types to show in the Teacher Management dashboard
@@ -63,6 +69,9 @@ export const NOTIFICATION_TYPE_COLORS: Record<NotificationType, string> = {
   FRIEND_REQUEST_RECEIVED: "#4F46E5",
   FRIEND_REQUEST_ACCEPTED: "#10B981",
   FRIEND_REQUEST_REJECTED: "#EF4444",
+  EXAM_SUBMITTED: "#10B981",
+  EXAM_EXPIRED: "#F59E0B",
+  EXAM_ATTEMPT_LIMIT_REACHED: "#EF4444",
 };
 
 // Icon labels for notification types (Vietnamese)
@@ -77,4 +86,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   FRIEND_REQUEST_RECEIVED: "Yêu cầu kết bạn",
   FRIEND_REQUEST_ACCEPTED: "Đã chấp nhận",
   FRIEND_REQUEST_REJECTED: "Từ chối kết bạn",
+  EXAM_SUBMITTED: "Nộp bài thi",
+  EXAM_EXPIRED: "Hết giờ bài thi",
+  EXAM_ATTEMPT_LIMIT_REACHED: "Hết lượt thi",
 };

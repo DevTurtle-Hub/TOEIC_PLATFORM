@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuthStore } from '@/store/authStore';
 import { useAppStore } from '@/store/useAppStore';
 import { 
-  User, Mail, Globe, Award, Sparkles, Bell, 
+  User, Globe, Award, Sparkles, Bell, 
   ArrowLeft, Camera, Save, Activity, Target, 
   BookOpen, FileText, Clock, Headphones, PenTool, Loader2, Edit3
 } from 'lucide-react';

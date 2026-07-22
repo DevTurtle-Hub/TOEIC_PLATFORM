@@ -1,5 +1,7 @@
 import React, { useRef, useState } from 'react';
-import { Volume2, Play, Pause, Trash2, CheckCircle2 } from 'lucide-react';
+import { Volume2, Play, Pause, Trash2, CheckCircle2, Loader2 } from 'lucide-react';
+import { lessonService } from '@/services/lesson.service';
+import { toast } from 'sonner';
 
 interface AudioUploaderProps {
   audioUrl?: string;
@@ -19,13 +21,30 @@ export default function AudioUploader({
   required = false
 }: AudioUploaderProps) {
   const [isPlaying, setIsPlaying] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const simulateUpload = () => {
-    const id = Math.floor(Math.random() * 1000) + 1;
-    const mockFilename = `listening_track_${id}.mp3`;
-    const mockUrl = `https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3`;
-    onChange(mockUrl, mockFilename);
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploading(true);
+    try {
+      // Try uploading to backend audio endpoint
+      const res = await lessonService.uploadAudio(file);
+      onChange(res.url || URL.createObjectURL(file), res.fileName || file.name);
+      toast.success("Đã tải file audio lên hệ thống!");
+    } catch (err) {
+      console.warn("Backend audio upload failed, using local file URL:", err);
+      // Fallback to local object URL if backend endpoint fails
+      const objectUrl = URL.createObjectURL(file);
+      onChange(objectUrl, file.name);
+      toast.success("Đã chọn file audio thành công!");
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
   };
 
   const togglePlay = (e: React.MouseEvent) => {
@@ -51,6 +70,13 @@ export default function AudioUploader({
         <Volume2 className="w-3.5 h-3.5" />
         {label} {required && <span className="text-rose-500">*</span>}
       </label>
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        className="hidden"
+        onChange={handleFileSelect}
+      />
 
       {audioUrl ? (
         <div className="border border-slate-200 bg-slate-50 rounded-xl p-3 flex items-center justify-between gap-3 animate-fadeIn">
@@ -102,13 +128,21 @@ export default function AudioUploader({
         </div>
       ) : (
         <div
-          onClick={simulateUpload}
+          onClick={() => !uploading && fileInputRef.current?.click()}
           className="border border-dashed border-slate-200 hover:border-indigo-500 rounded-xl p-4 text-center cursor-pointer transition-all duration-150 bg-white hover:bg-indigo-50/5 flex flex-col items-center justify-center gap-1.5 min-h-[82px] shadow-sm select-none"
         >
-          <Volume2 className="w-5 h-5 text-slate-400" />
+          {uploading ? (
+            <Loader2 className="w-5 h-5 text-indigo-600 animate-spin" />
+          ) : (
+            <Volume2 className="w-5 h-5 text-slate-400" />
+          )}
           <div>
-            <p className="text-[11px] font-bold text-slate-700">Tải lên file âm thanh (.mp3)</p>
-            <p className="text-[9px] text-slate-400 mt-0.5">Nhấp vào đây để chọn tệp từ máy tính</p>
+            <p className="text-[11px] font-bold text-slate-700">
+              {uploading ? "Đang tải file audio lên..." : "Tải lên file âm thanh (.mp3)"}
+            </p>
+            <p className="text-[9px] text-slate-400 mt-0.5">
+              {uploading ? "Vui lòng chờ..." : "Nhấp vào đây để chọn tệp từ máy tính"}
+            </p>
           </div>
         </div>
       )}

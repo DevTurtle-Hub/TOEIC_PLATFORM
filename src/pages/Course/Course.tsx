@@ -108,43 +108,46 @@ export default function Course() {
     }
   }, [selectedCourse]);
 
+  // Show course player or checkout details when a specific course is selected (takes priority)
+  if (selectedCourse) {
+    if (courseDetailLoading) {
+      return (
+        <div className="flex-grow flex items-center justify-center min-h-[400px]">
+          <div className="w-8 h-8 rounded-full border-4 border-[#6D4AFF]/20 border-t-[#6D4AFF] animate-spin" />
+        </div>
+      );
+    }
+
+    if (activeCourseDetail) {
+      if (activeCourseDetail.courseType === 'PAID_SCHEDULED' && forceShowPlayer !== activeCourseDetail.id) {
+        return (
+          <div className="flex-grow overflow-y-auto p-6 space-y-6">
+            <CourseDetailCheckout 
+              course={activeCourseDetail}
+              onBack={() => {
+                setSelectedCourse(null);
+                setActiveCourseDetail(null);
+                setForceShowPlayer(null);
+              }}
+              onEnrollSuccess={() => fetchCourses(true)}
+              onGoToStudy={(courseId) => {
+                setForceShowPlayer(courseId);
+              }}
+            />
+          </div>
+        );
+      }
+      return <CoursePlayer selectedCourseObj={activeCourseDetail} onEnrollmentChanged={fetchCourses} />;
+    }
+  }
+
+  // Show course catalog loading spinner
   if (loading) {
     return (
       <div className="flex-grow flex items-center justify-center min-h-[400px]">
         <div className="w-8 h-8 rounded-full border-4 border-[#6D4AFF]/20 border-t-[#6D4AFF] animate-spin" />
       </div>
     );
-  }
-
-  if (courseDetailLoading) {
-    return (
-      <div className="flex-grow flex items-center justify-center min-h-[400px]">
-        <div className="w-8 h-8 rounded-full border-4 border-[#6D4AFF]/20 border-t-[#6D4AFF] animate-spin" />
-      </div>
-    );
-  }
-
-  // Show course player when a course is selected (takes priority)
-  if (activeCourseDetail) {
-    if (activeCourseDetail.courseType === 'PAID_SCHEDULED' && forceShowPlayer !== activeCourseDetail.id) {
-      return (
-        <div className="flex-grow overflow-y-auto p-6 space-y-6">
-          <CourseDetailCheckout 
-            course={activeCourseDetail}
-            onBack={() => {
-              setSelectedCourse(null);
-              setActiveCourseDetail(null);
-              setForceShowPlayer(null);
-            }}
-            onEnrollSuccess={() => fetchCourses(true)}
-            onGoToStudy={(courseId) => {
-              setForceShowPlayer(courseId);
-            }}
-          />
-        </div>
-      );
-    }
-    return <CoursePlayer selectedCourseObj={activeCourseDetail} onEnrollmentChanged={fetchCourses} />;
   }
 
   // Show course checkout details page when a priced course is selected for buy
