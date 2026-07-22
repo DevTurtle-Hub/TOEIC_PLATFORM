@@ -53,6 +53,7 @@ export interface EnrolledStudent {
 }
 
 export interface CourseItem {
+  [x: string]: any;
   id: number;
   title: string;
   description: string;

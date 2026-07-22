@@ -1,4 +1,7 @@
-import { Image as ImageIcon, Trash2, CheckCircle2 } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Image as ImageIcon, Trash2, CheckCircle2, Loader2 } from 'lucide-react';
+import { lessonService } from '@/services/lesson.service';
+import { toast } from 'sonner';
 
 interface ImageUploaderProps {
   imageUrl?: string;
@@ -17,19 +20,29 @@ export default function ImageUploader({
   label = "Hình ảnh minh họa",
   required = false
 }: ImageUploaderProps) {
-  
-  const simulateUpload = () => {
-    const id = Math.floor(Math.random() * 1000) + 1;
-    const mockFilename = `photograph_part1_${id}.jpg`;
-    // We use a set of mock TOEIC-style stock office images
-    const urls = [
-      'https://images.unsplash.com/photo-1497366216548-37526070297c?w=600&auto=format&fit=crop&q=80',
-      'https://images.unsplash.com/photo-1517502884422-41eaaced0168?w=600&auto=format&fit=crop&q=80',
-      'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=600&auto=format&fit=crop&q=80',
-      'https://images.unsplash.com/photo-1497215728101-856f4ea42174?w=600&auto=format&fit=crop&q=80'
-    ];
-    const randomUrl = urls[Math.floor(Math.random() * urls.length)];
-    onChange(randomUrl, mockFilename);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploading(true);
+    try {
+      // Try uploading to backend image endpoint
+      const res = await lessonService.uploadImage(file);
+      onChange(res.url || URL.createObjectURL(file), res.fileName || file.name);
+      toast.success("Đã tải ảnh lên hệ thống!");
+    } catch (err) {
+      console.warn("Backend image upload failed, using local file URL:", err);
+      // Fallback to local object URL if backend endpoint fails
+      const objectUrl = URL.createObjectURL(file);
+      onChange(objectUrl, file.name);
+      toast.success("Đã chọn ảnh thành công!");
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
   };
 
   return (
@@ -38,6 +51,13 @@ export default function ImageUploader({
         <ImageIcon className="w-3.5 h-3.5" />
         {label} {required && <span className="text-rose-500">*</span>}
       </label>
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        className="hidden"
+        onChange={handleFileSelect}
+      />
 
       {imageUrl ? (
         <div className="border border-slate-200 bg-white rounded-xl p-3 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 animate-fadeIn shadow-sm">
@@ -70,13 +90,21 @@ export default function ImageUploader({
         </div>
       ) : (
         <div
-          onClick={simulateUpload}
+          onClick={() => !uploading && fileInputRef.current?.click()}
           className="border border-dashed border-slate-200 hover:border-indigo-500 rounded-xl p-4 text-center cursor-pointer transition-all duration-150 bg-white hover:bg-indigo-50/5 flex flex-col items-center justify-center gap-1.5 min-h-[82px] shadow-sm select-none"
         >
-          <ImageIcon className="w-5 h-5 text-slate-400" />
+          {uploading ? (
+            <Loader2 className="w-5 h-5 text-indigo-600 animate-spin" />
+          ) : (
+            <ImageIcon className="w-5 h-5 text-slate-400" />
+          )}
           <div>
-            <p className="text-[11px] font-bold text-slate-700">Tải lên hình ảnh (.jpg, .png)</p>
-            <p className="text-[9px] text-slate-400 mt-0.5">Nhấp vào đây để chọn ảnh từ máy tính</p>
+            <p className="text-[11px] font-bold text-slate-700">
+              {uploading ? "Đang tải ảnh lên..." : "Tải lên hình ảnh (.jpg, .png)"}
+            </p>
+            <p className="text-[9px] text-slate-400 mt-0.5">
+              {uploading ? "Vui lòng chờ..." : "Nhấp vào đây để chọn ảnh từ máy tính"}
+            </p>
           </div>
         </div>
       )}

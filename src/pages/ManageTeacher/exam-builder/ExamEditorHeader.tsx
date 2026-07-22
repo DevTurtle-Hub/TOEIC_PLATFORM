@@ -1,4 +1,4 @@
-import { Plus, Eye } from 'lucide-react';
+import { Plus, Eye, Info } from 'lucide-react';
 
 interface ExamEditorHeaderProps {
   partNum: number;
@@ -27,7 +27,7 @@ export default function ExamEditorHeader({
       {/* Top Section: Title and descriptions */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <span className="text-[10px] font-black uppercase tracking-wider text-indigo-600">
+          <span className="text-[10px] font-black uppercase tracking-wider text-slate-600">
             TOEIC Listening & Reading · Part {partNum}
           </span>
           <h3 className="text-[16px] font-black text-slate-800 uppercase tracking-tight mt-0.5">
@@ -49,8 +49,9 @@ export default function ExamEditorHeader({
 
       {/* Bottom Section: Action buttons */}
       <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-100">
-        <div className="text-[11.5px] text-slate-400 italic">
-          💡 Hãy điền đầy đủ nội dung câu hỏi dưới đây trước khi xuất bản.
+        <div className="text-[11.5px] text-slate-400 italic flex items-center gap-1">
+          <Info className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          Hãy điền đầy đủ nội dung câu hỏi dưới đây trước khi xuất bản.
         </div>
         
         <div className="flex items-center gap-2">
@@ -60,15 +61,15 @@ export default function ExamEditorHeader({
             className="px-3.5 py-1.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 hover:text-slate-800 rounded-xl text-[11.5px] font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm"
             title="Xem trước Part này"
           >
-            <Eye className="w-3.5 h-3.5" />
+            <Eye className="w-3.5 h-3.5 text-slate-500" />
             Xem trước Part
           </button>
           <button
             type="button"
             onClick={onAddClick}
-            className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-[11.5px] font-bold transition flex items-center gap-1.5 cursor-pointer shadow-md shadow-indigo-600/10"
+            className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-[11.5px] font-bold transition flex items-center gap-1.5 cursor-pointer shadow-md"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5 text-white" />
             Thêm mới
           </button>
         </div>

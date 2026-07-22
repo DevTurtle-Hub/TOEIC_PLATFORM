@@ -26,6 +26,10 @@ export default function ManageTeacher() {
   const [activeTeacherView, setActiveTeacherView] = useState<'list' | 'create-form' | 'curriculum-builder' | 'curriculum-builder-stage3' | 'exam-builder'>('list');
   const [selectedCourseForEdit, setSelectedCourseForEdit] = useState<CourseItem | null>(null);
   const [curriculumCourseId, setCurriculumCourseId] = useState<number | null>(null);
+  const [editingExamId, setEditingExamId] = useState<number | string | null>(null);
+  const [importDraftId, setImportDraftId] = useState<string | null>(null);
+  const [importDraftData, setImportDraftData] = useState<any | null>(null);
+  const [prefilledExamTitle, setPrefilledExamTitle] = useState<string | null>(null);
   const [activeContentTopic, setActiveContentTopic] = useState<{
     stageId: string;
     moduleId: string;
@@ -47,9 +51,6 @@ export default function ManageTeacher() {
   } | null>(null);
 
   const [approvalStatus, setApprovalStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
-
-  const [editingExamId, setEditingExamId] = useState<number | null>(null);
-  const [prefilledExamTitle, setPrefilledExamTitle] = useState<string | null>(null);
 
   const fetchTeacherCourses = async () => {
     setLoading(true);
@@ -263,10 +264,14 @@ export default function ManageTeacher() {
             courses={courses}
             updateGlobalCourses={updateGlobalCourses}
             curriculumCourseId={curriculumCourseId}
-            editingExamId={editingExamId}
+            editingExamId={editingExamId as any}
+            importDraftId={importDraftId}
+            importDraftData={importDraftData}
             prefilledTitle={prefilledExamTitle}
             onCancel={() => {
               setEditingExamId(null);
+              setImportDraftId(null);
+              setImportDraftData(null);
               setPrefilledExamTitle(null);
               if (curriculumCourseId === -1) {
                 setActiveTeacherView('list');
@@ -288,9 +293,11 @@ export default function ManageTeacher() {
         {managerView === 'exams' && activeTeacherView === 'list' && (
           <ExamManagement 
             courses={courses}
-            onOpenExamBuilder={(examId) => {
+            onOpenExamBuilder={(examId, draftId, draftData) => {
               setCurriculumCourseId(-1);
               setEditingExamId(examId || null);
+              setImportDraftId(draftId || null);
+              setImportDraftData(draftData || null);
               setPrefilledExamTitle(null);
               setActiveTeacherView('exam-builder');
             }}

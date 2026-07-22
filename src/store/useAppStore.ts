@@ -19,6 +19,7 @@ interface AppState {
   quizSubmitted: boolean;
   isDarkMode: boolean;
   hideSidebar: boolean;
+  hideChat: boolean;
   teacherManagerView: 'dashboard' | 'courses' | 'students' | 'exams';
 
   // Actions
@@ -35,6 +36,7 @@ interface AppState {
   resetQuiz: () => void;
   setIsDarkMode: (bool: boolean) => void;
   setHideSidebar: (bool: boolean) => void;
+  setHideChat: (bool: boolean) => void;
   setTeacherManagerView: (view: 'dashboard' | 'courses' | 'students' | 'exams') => void;
 }
 
@@ -45,6 +47,7 @@ export const useAppStore = create<AppState>((set) => ({
   selectedCourse: null,
   isDarkMode: false,  // Cố định giao diện sáng: nền phải = trắng, sidebar = đen
   hideSidebar: false,
+  hideChat: false,
   teacherManagerView: 'dashboard',
 
   sourceText: '',
@@ -68,5 +71,6 @@ export const useAppStore = create<AppState>((set) => ({
   resetQuiz: () => set({ selectedQuizAnswer: null, quizSubmitted: false }),
   setIsDarkMode: (_bool) => {}, // Đã tắt tính năng chuyển đổi sáng/tối
   setHideSidebar: (bool) => set({ hideSidebar: bool }),
+  setHideChat: (bool) => set({ hideChat: bool }),
   setTeacherManagerView: (view) => set({ teacherManagerView: view }),
 }));

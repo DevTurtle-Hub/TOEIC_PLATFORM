@@ -218,12 +218,15 @@ export default function ImportQuestionsDialog({
           grammarTag: d['grammar_tag'] || undefined
         };
 
+        const imgUrl = d['image_url'] || d['imageUrl'] || '';
+        const audUrl = d['audio_url'] || d['audioUrl'] || '';
+
         importedGroups.push({
           id: `g-import-${Date.now()}-${idx}`,
           toeicPart: partNum,
-          imageUrl: partNum === 1 ? 'https://images.unsplash.com/photo-1546410531-bb4caa6b424d?w=800' : undefined, // mockup
+          imageUrl: imgUrl || undefined,
           imageFileName: d['image_filename'] || undefined,
-          audioUrl: [1, 2].includes(partNum) ? 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3' : undefined, // mockup
+          audioUrl: audUrl || undefined,
           audioFileName: d['audio_filename'] || undefined,
           questions: [newSubQuestion]
         });
@@ -275,12 +278,17 @@ export default function ImportQuestionsDialog({
           }));
         }
 
+        const groupAudioUrl = firstRow['audio_url'] || firstRow['audioUrl'] || '';
+        const groupImageUrl = firstRow['image_url'] || firstRow['imageUrl'] || '';
+
         importedGroups.push({
           id: `g-import-group-${Date.now()}-${code}`,
           toeicPart: partNum,
           groupCode: code,
-          audioUrl: [3, 4].includes(partNum) ? 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3' : undefined,
+          audioUrl: groupAudioUrl || undefined,
           audioFileName: firstRow['audio_filename'] || undefined,
+          imageUrl: groupImageUrl || undefined,
+          imageFileName: firstRow['image_filename'] || undefined,
           passageText: partNum === 6 ? firstRow['passage_text'] : ([3, 4].includes(partNum) ? firstRow['transcript'] : undefined),
           talkType: partNum === 4 ? firstRow['talk_type'] : undefined,
           documents: docs,

@@ -967,7 +967,6 @@ export default function CurriculumBuilderStage3({
             <input 
               type="file"
               id="listeningAudioFilePicker"
-              accept="audio/*,.mp3,.wav,.m4a"
               className="hidden"
               onChange={async (e) => {
                 const file = e.target.files?.[0];
@@ -988,7 +987,6 @@ export default function CurriculumBuilderStage3({
             <input 
               type="file"
               id="listeningImageFilePicker"
-              accept="image/*"
               className="hidden"
               onChange={async (e) => {
                 const file = e.target.files?.[0];

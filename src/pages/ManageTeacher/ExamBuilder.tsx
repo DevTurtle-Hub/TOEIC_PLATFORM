@@ -1,7 +1,11 @@
 import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import { useAppStore } from '@/store/useAppStore';
-import { Upload, Music, Image as ImageIcon, FileText, Trash2, Edit, CheckCircle, Plus, Check, ArrowLeft } from 'lucide-react';
+import { Upload, Music, Image as ImageIcon, FileText, Trash2, Edit, CheckCircle, Plus, Check, ArrowLeft, Loader2, BookOpen, Headphones } from 'lucide-react';
+import { examService, validateFullSkillExam, validateListeningExam } from '@/services/exam.service';
+import { lessonService } from '@/services/lesson.service';
+
+
 
 // Types & Models
 import type { ExamGroup, ValidationError } from './exam-builder/types';
@@ -29,6 +33,8 @@ interface ExamBuilderProps {
   updateGlobalCourses?: (newCourses: CourseItem[]) => void;
   curriculumCourseId: number;
   editingExamId?: number | null;
+  importDraftId?: string | null;
+  importDraftData?: any | null;
   prefilledTitle?: string | null;
   onCancel: () => void;
 }
@@ -249,17 +255,22 @@ interface SimpleQuestionEditorProps {
   categoryName: string;
   questions: any[];
   onUpdateQuestions: (qs: any[]) => void;
+  passageText?: string;
+  imageUrl?: string;
 }
 
 function SimpleQuestionEditor({
   categoryName,
   questions,
-  onUpdateQuestions
+  onUpdateQuestions,
+  passageText,
+  imageUrl
 }: SimpleQuestionEditorProps) {
   const [activeTab, setActiveTab] = useState<'manual' | 'import'>('manual');
   const [fileName, setFileName] = useState<string | null>(null);
   const [fileSize, setFileSize] = useState<string | null>(null);
   const [tempQuestions, setTempQuestions] = useState<any[]>([]);
+  const [importing, setImporting] = useState(false);
   
   // Manual form states
   const [qContent, setQContent] = useState('');
@@ -269,6 +280,10 @@ function SimpleQuestionEditor({
   const [optD, setOptD] = useState('');
   const [correctOption, setCorrectOption] = useState<'A' | 'B' | 'C' | 'D'>('A');
   const [explanation, setExplanation] = useState('');
+  const [qImageUrl, setQImageUrl] = useState('');
+  const [qImageFileName, setQImageFileName] = useState('');
+  const [qAudioUrl, setQAudioUrl] = useState('');
+  const [qAudioFileName, setQAudioFileName] = useState('');
   const [editingQId, setEditingQId] = useState<string | null>(null);
 
   const handleAddOrEdit = (e: React.FormEvent) => {
@@ -290,6 +305,10 @@ function SimpleQuestionEditor({
         ...q,
         content: qContent.trim(),
         explanation: explanation.trim(),
+        imageUrl: qImageUrl || null,
+        imageFileName: qImageFileName || null,
+        audioUrl: qAudioUrl || null,
+        audioFileName: qAudioFileName || null,
         options
       } : q);
       onUpdateQuestions(updated);
@@ -301,6 +320,10 @@ function SimpleQuestionEditor({
         content: qContent.trim(),
         difficulty: 'MEDIUM',
         explanation: explanation.trim(),
+        imageUrl: qImageUrl || null,
+        imageFileName: qImageFileName || null,
+        audioUrl: qAudioUrl || null,
+        audioFileName: qAudioFileName || null,
         options
       };
       onUpdateQuestions([...questions, newQ]);
@@ -315,6 +338,10 @@ function SimpleQuestionEditor({
     setOptD('');
     setCorrectOption('A');
     setExplanation('');
+    setQImageUrl('');
+    setQImageFileName('');
+    setQAudioUrl('');
+    setQAudioFileName('');
   };
 
   const handleEditClick = (q: any) => {
@@ -327,6 +354,10 @@ function SimpleQuestionEditor({
     const correctIdx = q.options.findIndex((o: any) => o.isCorrect);
     setCorrectOption(correctIdx === 0 ? 'A' : correctIdx === 1 ? 'B' : correctIdx === 2 ? 'C' : 'D');
     setExplanation(q.explanation || '');
+    setQImageUrl(q.imageUrl || '');
+    setQImageFileName(q.imageFileName || '');
+    setQAudioUrl(q.audioUrl || '');
+    setQAudioFileName(q.audioFileName || '');
     setActiveTab('manual');
   };
 
@@ -335,57 +366,68 @@ function SimpleQuestionEditor({
     toast.success("Đã xóa câu hỏi!");
   };
 
-  const handleFileSelect = (file: File) => {
-    // Validate that the selection is a file and matches allowed extensions (.txt or .csv)
+  const handleFileSelect = async (file: File) => {
     const lowerName = file.name.toLowerCase();
-    if (!lowerName.endsWith('.txt') && !lowerName.endsWith('.csv')) {
-      toast.error("Vui lòng chỉ chọn tệp tin văn bản có định dạng .txt hoặc .csv (không hỗ trợ thư mục hoặc định dạng khác)!");
+    if (!lowerName.endsWith('.xlsx') && !lowerName.endsWith('.xls') && !lowerName.endsWith('.csv') && !lowerName.endsWith('.txt')) {
+      toast.error("Vui lòng chọn tệp tin Excel (.xlsx, .xls) hoặc CSV (.csv) hoặc Text (.txt)!");
       return;
     }
 
-    const reader = new FileReader();
-    reader.onerror = () => {
-      toast.error("Không thể đọc tệp tin này. Vui lòng kiểm tra xem đó có phải là một thư mục hay không.");
-    };
-    reader.onload = (e) => {
-      const text = e.target?.result as string;
-      const lines = text.split('\n').filter(l => l.trim().length > 0);
-      const parsed: any[] = [];
+    setImporting(true);
+    try {
+      // Call backend preview parser to read Excel/CSV file contents
+      const res = await examService.previewQuestions(
+        file,
+        passageText || undefined,
+        imageUrl || undefined
+      );
       
-      lines.forEach((line, idx) => {
-        const parts = line.split('|').map(p => p.trim());
-        if (parts.length >= 6) {
-          const content = parts[0];
-          const a = parts[1];
-          const b = parts[2];
-          const c = parts[3];
-          const d = parts[4];
-          const correct = parts[5].toUpperCase();
-          const exp = parts[6] || '';
-          
-          parsed.push({
-            id: `temp-${Date.now()}-${idx}-${Math.random().toString(36).substr(2, 5)}`,
-            content,
-            a,
-            b,
-            c,
-            d,
-            correct: ['A','B','C','D'].includes(correct) ? correct : 'A',
-            explanation: exp
-          });
+      const firstItem = res?.[0] || {};
+      const rawQuestions = firstItem.questions || [];
+      const parsed = rawQuestions.map((q: any, idx: number) => {
+        // Extract options
+        let optA = q.optionA ?? q.optiona ?? q.optA ?? q.opt_a ?? q.a ?? '';
+        let optB = q.optionB ?? q.optionb ?? q.optB ?? q.opt_b ?? q.b ?? '';
+        let optC = q.optionC ?? q.optionc ?? q.optC ?? q.opt_c ?? q.c ?? '';
+        let optD = q.optionD ?? q.optiond ?? q.optD ?? q.opt_d ?? q.d ?? '';
+        
+        if (Array.isArray(q.options)) {
+          optA = q.options[0]?.optionText || q.options[0] || optA;
+          optB = q.options[1]?.optionText || q.options[1] || optB;
+          optC = q.options[2]?.optionText || q.options[2] || optC;
+          optD = q.options[3]?.optionText || q.options[3] || optD;
         }
+
+        const questionText = q.question ?? q.questionText ?? q.content ?? q.question_text ?? '';
+        const correct = (q.correctOption ?? q.correctAnswer ?? q.correct ?? 'A').toUpperCase();
+
+        return {
+          id: `temp-${Date.now()}-${idx}-${Math.random().toString(36).substr(2, 5)}`,
+          content: questionText,
+          a: optA,
+          b: optB,
+          c: optC,
+          d: optD,
+          correct: ['A','B','C','D'].includes(correct) ? correct : 'A',
+          explanation: q.explanation || ''
+        };
       });
 
       if (parsed.length > 0) {
         setTempQuestions(parsed);
         setFileName(file.name);
         setFileSize((file.size / 1024).toFixed(1) + ' KB');
-        toast.success(`Đọc thành công ${parsed.length} câu hỏi! Hãy xem và chỉnh sửa dữ liệu ở bảng bên dưới.`);
+        toast.success(`Đọc thành công ${parsed.length} câu hỏi! Hãy kiểm tra lại trước khi lưu.`);
       } else {
-        toast.error("Không tìm thấy dòng câu hỏi hợp lệ! Vui lòng định dạng file phân tách câu bằng dấu gạch đứng '|'.");
+        toast.error("Không tìm thấy câu hỏi hợp lệ trong file!");
       }
-    };
-    reader.readAsText(file);
+    } catch (err: any) {
+      console.error("Backend parse error detail:", err.response?.data);
+      const serverMessage = err.response?.data?.message || err.response?.data?.error || err.response?.data?.result;
+      toast.error(serverMessage || err.message || "Lỗi khi tải câu hỏi lên máy chủ để xử lý");
+    } finally {
+      setImporting(false);
+    }
   };
 
   const handleEditTempCell = (id: string, field: string, val: string) => {
@@ -419,40 +461,134 @@ function SimpleQuestionEditor({
     toast.success(`Đã thêm thành công ${formatted.length} câu hỏi vào bài thi!`);
   };
 
+  const isListeningMode = categoryName.toLowerCase().includes('listening');
+  const currentTab = isListeningMode ? 'manual' : activeTab;
+
   return (
     <div className="bg-[#18181C] border border-[#2D2E34] rounded-2xl p-5 space-y-5 text-slate-350">
       <div className="flex items-center justify-between border-b border-[#2D2E34] pb-3">
-        <h4 className="text-[13px] font-black uppercase tracking-wider text-[#A78BFA]">
-          📚 Câu hỏi {categoryName} ({questions.length} câu)
+        <h4 className="text-[13px] font-black uppercase tracking-wider text-slate-300">
+          Câu hỏi {categoryName} ({questions.length} câu)
         </h4>
-        <div className="flex bg-[#222227] p-1 rounded-lg border border-[#2D2E34]">
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('manual');
-              setTempQuestions([]);
-              setFileName(null);
-            }}
-            className={`px-3 py-1 rounded text-[11px] font-semibold transition ${
-              activeTab === 'manual' ? 'bg-[#6D4AFF] text-white font-bold' : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            Soạn thủ công
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('import')}
-            className={`px-3 py-1 rounded text-[11px] font-semibold transition ${
-              activeTab === 'import' ? 'bg-[#6D4AFF] text-white font-bold' : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            Import nhanh
-          </button>
-        </div>
+        {!isListeningMode ? (
+          <div className="flex bg-[#222227] p-1 rounded-lg border border-[#2D2E34]">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('manual');
+                setTempQuestions([]);
+                setFileName(null);
+              }}
+              className={`px-3 py-1 rounded text-[11px] font-semibold transition ${
+                activeTab === 'manual' ? 'bg-slate-700 text-white font-bold' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Soạn thủ công
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('import')}
+              className={`px-3 py-1 rounded text-[11px] font-semibold transition ${
+                activeTab === 'import' ? 'bg-slate-700 text-white font-bold' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Import nhanh
+            </button>
+          </div>
+        ) : null}
       </div>
 
-      {activeTab === 'manual' ? (
+      {currentTab === 'manual' ? (
         <form onSubmit={handleAddOrEdit} className="space-y-4">
+          {/* Question-level Media Uploads (Audio & Image - Positioned ABOVE question text, ONLY for Listening) */}
+          {isListeningMode && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-3 border-b border-[#2D2E34]">
+              {/* Audio Upload */}
+              <div className="space-y-1">
+                <label className="text-[10px] text-slate-400 uppercase font-bold flex items-center gap-1">
+                  <Music className="w-3.5 h-3.5 text-slate-400" /> Tệp âm thanh (Audio) *
+                </label>
+                <div 
+                  onClick={() => document.getElementById(`qAudioInput_${editingQId || 'new'}`)?.click()}
+                  className="border border-dashed border-[#3E4046] hover:border-slate-500 bg-[#222227] rounded-xl p-2 flex items-center justify-between cursor-pointer text-slate-400 hover:text-white transition"
+                >
+                  <span className="text-[11px] font-semibold truncate max-w-[200px]">
+                    {qAudioFileName ? qAudioFileName : 'Chọn file nghe (.mp3)...'}
+                  </span>
+                  <Upload className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                </div>
+                <input
+                  id={`qAudioInput_${editingQId || 'new'}`}
+                  type="file"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      const url = URL.createObjectURL(file);
+                      setQAudioUrl(url);
+                      setQAudioFileName(file.name);
+                      toast.success("Đã nạp file nghe cho câu hỏi!");
+                    }
+                  }}
+                />
+                {qAudioUrl && (
+                  <div className="flex items-center gap-2 pt-1">
+                    <audio src={qAudioUrl} controls className="h-7 w-full outline-none" />
+                    <button
+                      type="button"
+                      onClick={() => { setQAudioUrl(''); setQAudioFileName(''); }}
+                      className="p-1 bg-[#2D2E34] text-slate-300 hover:text-white rounded text-[10px] font-bold shrink-0 cursor-pointer"
+                    >
+                      Xóa
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Image Upload */}
+              <div className="space-y-1">
+                <label className="text-[10px] text-slate-400 uppercase font-bold flex items-center gap-1">
+                  <ImageIcon className="w-3.5 h-3.5 text-slate-400" /> Tranh minh họa (Image) *
+                </label>
+                <div 
+                  onClick={() => document.getElementById(`qImageInput_${editingQId || 'new'}`)?.click()}
+                  className="border border-dashed border-[#3E4046] hover:border-slate-500 bg-[#222227] rounded-xl p-2 flex items-center justify-between cursor-pointer text-slate-400 hover:text-white transition"
+                >
+                  <span className="text-[11px] font-semibold truncate max-w-[200px]">
+                    {qImageFileName ? qImageFileName : 'Chọn ảnh minh họa...'}
+                  </span>
+                  <Upload className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                </div>
+                <input
+                  id={`qImageInput_${editingQId || 'new'}`}
+                  type="file"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      const url = URL.createObjectURL(file);
+                      setQImageUrl(url);
+                      setQImageFileName(file.name);
+                      toast.success("Đã nạp ảnh minh họa cho câu hỏi!");
+                    }
+                  }}
+                />
+                {qImageUrl && (
+                  <div className="flex items-center justify-between pt-1 gap-2">
+                    <img src={qImageUrl} alt="preview" className="h-10 w-auto rounded border border-[#3E4046] object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => { setQImageUrl(''); setQImageFileName(''); }}
+                      className="p-1 bg-red-950/40 text-red-400 hover:text-red-300 rounded text-[10px] font-bold shrink-0 cursor-pointer"
+                    >
+                      Xóa
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           <div className="space-y-1">
             <label className="text-[10px] text-slate-400 uppercase font-bold">Nội dung câu hỏi *</label>
             <input
@@ -540,9 +676,9 @@ function SimpleQuestionEditor({
         <div className="space-y-4">
           {/* Instructions */}
           <div className="bg-[#1E1F22] border border-[#2D2E34] rounded-xl p-3.5 text-[11.5px] text-slate-400 space-y-1 leading-normal">
-            <strong className="text-[#A78BFA]">💡 Định dạng tệp tin yêu cầu (mỗi câu một dòng):</strong>
-            <p>Câu hỏi | Đáp án A | Đáp án B | Đáp án C | Đáp án D | Đáp án đúng (A/B/C/D) | Giải thích</p>
-            <p className="text-[10.5px] text-slate-500 italic mt-1">Ví dụ: She is very ____ | smart | smarts | smartly | smarting | A | Adjective after very</p>
+            <strong className="text-[#A78BFA]">💡 Định dạng tệp tin Excel/CSV hoặc Văn bản:</strong>
+            <p>Hệ thống tự động đọc tiêu đề các cột chuẩn như: *câu hỏi, đáp án A, đáp án B, đáp án C, đáp án D, đáp án đúng*.</p>
+            <p className="text-[10.5px] text-slate-500 italic mt-1">Dành cho file Excel: Cột "questionText", "optionA", "optionB", "optionC", "optionD", "correctOption".</p>
           </div>
 
           {/* Drag & Drop Zone */}
@@ -551,15 +687,28 @@ function SimpleQuestionEditor({
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
                 e.preventDefault();
+                if (importing) return;
                 const file = e.dataTransfer.files?.[0];
                 if (file) handleFileSelect(file);
               }}
-              onClick={() => document.getElementById('vocabImportFile')?.click()}
-              className="border-2 border-dashed border-[#3E4046] hover:border-[#8B5CF6] bg-[#222227] rounded-xl p-8 flex flex-col items-center justify-center gap-2 cursor-pointer text-slate-400 hover:text-white transition"
+              onClick={() => !importing && document.getElementById('vocabImportFile')?.click()}
+              className={`border-2 border-dashed border-[#3E4046] hover:border-[#8B5CF6] bg-[#222227] rounded-xl p-8 flex flex-col items-center justify-center gap-2 transition ${
+                importing ? 'cursor-not-allowed opacity-55' : 'cursor-pointer hover:text-white'
+              } text-slate-400`}
             >
-              <Upload className="w-8 h-8 text-indigo-400" />
-              <span className="text-[12px] font-bold text-center">Kéo thả tệp tin hoặc click để chọn từ thiết bị</span>
-              <span className="text-[10px] text-slate-500 text-center mt-0.5">Hỗ trợ file văn bản .txt hoặc .csv</span>
+              {importing ? (
+                <>
+                  <Loader2 className="w-8 h-8 text-indigo-400 animate-spin" />
+                  <span className="text-[12px] font-bold text-center">Đang gửi file lên máy chủ để phân tích...</span>
+                  <span className="text-[10px] text-slate-500 text-center mt-0.5">Vui lòng chờ trong giây lát</span>
+                </>
+              ) : (
+                <>
+                  <Upload className="w-8 h-8 text-indigo-400" />
+                  <span className="text-[12px] font-bold text-center">Kéo thả tệp tin hoặc click để chọn từ thiết bị</span>
+                  <span className="text-[10px] text-slate-500 text-center mt-0.5">Hỗ trợ file Excel (.xlsx, .xls) hoặc văn bản (.txt, .csv)</span>
+                </>
+              )}
             </div>
           ) : (
             /* Uploaded file preview list */
@@ -587,7 +736,7 @@ function SimpleQuestionEditor({
           <input
             id="vocabImportFile"
             type="file"
-            accept=".txt,.csv"
+            accept=".xlsx,.xls,.csv,.txt"
             className="hidden"
             onChange={(e) => {
               const file = e.target.files?.[0];
@@ -736,7 +885,22 @@ function SimpleQuestionEditor({
               const correctLetter = correctIdx === 0 ? 'A' : correctIdx === 1 ? 'B' : correctIdx === 2 ? 'C' : 'D';
               return (
                 <div key={q.id} className="bg-[#1E1F22] border border-[#2D2E34] rounded-xl p-3.5 flex items-start justify-between gap-3 text-left">
-                  <div className="space-y-1.5 flex-1 min-w-0">
+                  <div className="space-y-2 flex-1 min-w-0">
+                    {/* Media preview ABOVE question text */}
+                    {(q.audioUrl || q.imageUrl) && (
+                      <div className="space-y-1.5 p-2 bg-[#222227] rounded-lg border border-[#2D2E34]">
+                        {q.audioUrl && (
+                          <div className="flex items-center gap-2">
+                            <Music className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                            <audio src={q.audioUrl} controls className="h-7 w-full outline-none" />
+                          </div>
+                        )}
+                        {q.imageUrl && (
+                          <img src={q.imageUrl} alt="q-media" className="h-20 w-auto rounded object-cover border border-[#3E4046]" />
+                        )}
+                      </div>
+                    )}
+
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-[#6D4AFF]/20 text-[#A78BFA] font-mono">Q{idx + 1}</span>
                       <strong className="text-[13px] text-white leading-normal truncate block">{q.content}</strong>
@@ -788,109 +952,23 @@ function SimpleQuestionEditor({
 // ──────────────────────────────────────────────────────────
 interface ListeningEditorComponentProps {
   group: any;
-  onUpdateFields: (fields: any) => void;
+  onUpdateFields?: (fields: any) => void;
   onUpdateQuestions: (qs: any[]) => void;
 }
 
 function ListeningEditorComponent({
   group,
-  onUpdateFields,
   onUpdateQuestions
 }: ListeningEditorComponentProps) {
-  const audioUrl = group?.audioUrl || '';
-  const imageUrl = group?.imageUrl || '';
   const questions = group?.questions || [];
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 text-left">
-      {/* Media Uploader Column */}
-      <div className="lg:col-span-4 space-y-4">
-        <div className="bg-[#18181C] border border-[#2D2E34] rounded-2xl p-5 space-y-4 text-slate-350">
-          <span className="text-[10px] font-black uppercase tracking-widest text-[#A78BFA] block">🎵 Tệp đa phương tiện (Listening)</span>
-          
-          {/* Audio upload */}
-          <div className="space-y-1.5">
-            <label className="text-[10px] text-slate-400 uppercase font-bold block">File âm thanh (Audio) *</label>
-            <div 
-              onClick={() => document.getElementById('listeningAudioFile')?.click()}
-              className="border-2 border-dashed border-[#3E4046] hover:border-[#8B5CF6] bg-[#222227] rounded-xl p-4 flex flex-col items-center justify-center gap-1.5 cursor-pointer text-slate-400 hover:text-white transition"
-            >
-              <Music className="w-6 h-6 text-indigo-400" />
-              <span className="text-[11px] font-bold uppercase tracking-wider text-center line-clamp-1 max-w-[200px]">
-                {group?.audioFileName ? `🎵 ${group.audioFileName}` : 'Chọn file âm thanh (.mp3)'}
-              </span>
-            </div>
-            <input
-              id="listeningAudioFile"
-              type="file"
-              accept="audio/*"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) {
-                  const url = URL.createObjectURL(file);
-                  onUpdateFields({ audioUrl: url, audioFileName: file.name });
-                  toast.success("Đã tải tệp âm thanh thành công!");
-                }
-              }}
-            />
-            {audioUrl && (
-              <div className="pt-2">
-                <audio src={audioUrl} controls className="w-full outline-none" />
-              </div>
-            )}
-          </div>
-
-          {/* Image upload */}
-          <div className="space-y-1.5 pt-2 border-t border-[#2D2E34]">
-            <label className="text-[10px] text-slate-400 uppercase font-bold block">Tranh mô tả minh họa (Image - Optional)</label>
-            <div 
-              onClick={() => document.getElementById('listeningImageFile')?.click()}
-              className="border-2 border-dashed border-[#3E4046] hover:border-[#8B5CF6] bg-[#222227] rounded-xl p-4 flex flex-col items-center justify-center gap-1.5 cursor-pointer text-slate-400 hover:text-white transition"
-            >
-              <ImageIcon className="w-6 h-6 text-indigo-400" />
-              <span className="text-[11px] font-bold uppercase tracking-wider text-center line-clamp-1 max-w-[200px]">
-                {group?.imageFileName ? `🖼 ${group.imageFileName}` : 'Chọn ảnh tranh'}
-              </span>
-            </div>
-            <input
-              id="listeningImageFile"
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) {
-                  const url = URL.createObjectURL(file);
-                  onUpdateFields({ imageUrl: url, imageFileName: file.name });
-                  toast.success("Đã tải ảnh minh họa thành công!");
-                }
-              }}
-            />
-            {imageUrl && (
-              <div className="pt-2 relative rounded-lg overflow-hidden border border-[#2D2E34]">
-                <img src={imageUrl} alt="preview" className="w-full h-auto object-cover max-h-[150px]" />
-                <button
-                  type="button"
-                  onClick={() => onUpdateFields({ imageUrl: '', imageFileName: '' })}
-                  className="absolute top-1.5 right-1.5 p-1 bg-red-600 hover:bg-red-700 text-white rounded text-[10px] font-bold cursor-pointer"
-                >
-                  Xóa ảnh
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Questions Column */}
-      <div className="lg:col-span-8">
-        <SimpleQuestionEditor
-          categoryName="Listening"
-          questions={questions}
-          onUpdateQuestions={onUpdateQuestions}
-        />
-      </div>
+    <div className="w-full text-left">
+      <SimpleQuestionEditor
+        categoryName="Listening"
+        questions={questions}
+        onUpdateQuestions={onUpdateQuestions}
+      />
     </div>
   );
 }
@@ -947,7 +1025,6 @@ function ReadingEditorComponent({
             <input
               id="readingImageFile"
               type="file"
-              accept="image/*"
               className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0];
@@ -980,7 +1057,217 @@ function ReadingEditorComponent({
           categoryName="Reading"
           questions={questions}
           onUpdateQuestions={onUpdateQuestions}
+          passageText={passageText}
+          imageUrl={imageUrl}
         />
+      </div>
+    </div>
+  );
+}
+
+// ──────────────────────────────────────────────────────────
+// FULL SKILL EDITOR COMPONENT (TỔNG HỢP 4 KỸ NĂNG)
+// ──────────────────────────────────────────────────────────
+interface FullSkillEditorProps {
+  groups: any[];
+  setGroups: React.Dispatch<React.SetStateAction<any[]>>;
+}
+
+function FullSkillEditorComponent({ groups, setGroups }: FullSkillEditorProps) {
+  const [activeTab, setActiveTab] = useState<'VOCABULARY' | 'GRAMMAR' | 'READING' | 'LISTENING'>('VOCABULARY');
+
+  const getOrCreateGroup = (cat: 'VOCABULARY' | 'GRAMMAR' | 'READING' | 'LISTENING') => {
+    let group = groups.find(g => g.category === cat || (
+      cat === 'VOCABULARY' ? g.toeicPart === 0 :
+      cat === 'GRAMMAR' ? g.toeicPart === 8 :
+      cat === 'READING' ? g.toeicPart === 7 :
+      cat === 'LISTENING' ? g.toeicPart === 9 : false
+    ));
+
+    if (!group) {
+      group = {
+        id: `full-skill-g-${cat.toLowerCase()}-${Date.now()}`,
+        category: cat,
+        groupType: cat === 'READING' ? 'READING_PASSAGE' : (cat === 'LISTENING' ? 'AUDIO_GROUP' : 'SINGLE'),
+        title: cat === 'VOCABULARY' ? 'Từ vựng' : cat === 'GRAMMAR' ? 'Ngữ pháp' : cat === 'READING' ? 'Đọc' : 'Nghe',
+        toeicPart: cat === 'VOCABULARY' ? 0 : cat === 'GRAMMAR' ? 8 : cat === 'READING' ? 7 : 9,
+        questions: []
+      };
+    }
+    return group;
+  };
+
+  const updateSkillQuestions = (cat: 'VOCABULARY' | 'GRAMMAR' | 'READING' | 'LISTENING', questions: any[]) => {
+    let found = false;
+    const nextGroups = groups.map(g => {
+      if (g.category === cat || (
+        cat === 'VOCABULARY' ? g.toeicPart === 0 :
+        cat === 'GRAMMAR' ? g.toeicPart === 8 :
+        cat === 'READING' ? g.toeicPart === 7 :
+        cat === 'LISTENING' ? g.toeicPart === 9 : false
+      )) {
+        found = true;
+        return {
+          ...g,
+          category: cat,
+          groupType: cat === 'READING' ? 'READING_PASSAGE' : (cat === 'LISTENING' ? 'AUDIO_GROUP' : 'SINGLE'),
+          questions
+        };
+      }
+      return g;
+    });
+
+    if (!found) {
+      nextGroups.push({
+        id: `full-skill-g-${cat.toLowerCase()}-${Date.now()}`,
+        category: cat,
+        groupType: cat === 'READING' ? 'READING_PASSAGE' : (cat === 'LISTENING' ? 'AUDIO_GROUP' : 'SINGLE'),
+        title: cat === 'VOCABULARY' ? 'Từ vựng' : cat === 'GRAMMAR' ? 'Ngữ pháp' : cat === 'READING' ? 'Đọc' : 'Nghe',
+        toeicPart: cat === 'VOCABULARY' ? 0 : cat === 'GRAMMAR' ? 8 : cat === 'READING' ? 7 : 9,
+        questions
+      });
+    }
+
+    setGroups(nextGroups);
+  };
+
+  const updateSkillFields = (cat: 'READING' | 'LISTENING', fields: Partial<any>) => {
+    let found = false;
+    const nextGroups = groups.map(g => {
+      if (g.category === cat || (
+        cat === 'READING' ? g.toeicPart === 7 :
+        cat === 'LISTENING' ? g.toeicPart === 9 : false
+      )) {
+        found = true;
+        return {
+          ...g,
+          category: cat,
+          groupType: cat === 'READING' ? 'READING_PASSAGE' : 'AUDIO_GROUP',
+          ...fields
+        };
+      }
+      return g;
+    });
+
+    if (!found) {
+      nextGroups.push({
+        id: `full-skill-g-${cat.toLowerCase()}-${Date.now()}`,
+        category: cat,
+        groupType: cat === 'READING' ? 'READING_PASSAGE' : 'AUDIO_GROUP',
+        title: cat === 'READING' ? 'Đọc' : 'Nghe',
+        toeicPart: cat === 'READING' ? 7 : 9,
+        questions: [],
+        ...fields
+      });
+    }
+
+    setGroups(nextGroups);
+  };
+
+  const vocabGroup = getOrCreateGroup('VOCABULARY');
+  const grammarGroup = getOrCreateGroup('GRAMMAR');
+  const readingGroup = getOrCreateGroup('READING');
+  const listeningGroup = getOrCreateGroup('LISTENING');
+
+  return (
+    <div className="space-y-4">
+      {/* Skill Navigation Tabs */}
+      <div className="flex items-center gap-2 bg-[#18181C] p-1.5 rounded-2xl border border-[#2D2E34]">
+        <button
+          type="button"
+          onClick={() => setActiveTab('VOCABULARY')}
+          className={`flex-1 py-2 rounded-xl text-[12px] font-black transition cursor-pointer flex items-center justify-center gap-1.5 ${
+            activeTab === 'VOCABULARY'
+              ? 'bg-slate-700 text-white shadow-md'
+              : 'text-slate-400 hover:text-white hover:bg-[#222227]'
+          }`}
+        >
+          <BookOpen className={`w-3.5 h-3.5 ${activeTab === 'VOCABULARY' ? 'text-white' : 'text-slate-400'}`} />
+          <span>Từ vựng (VOCABULARY)</span>
+          <span className="text-[10px] bg-black/30 px-2 py-0.5 rounded-full font-mono">
+            {vocabGroup.questions?.length || 0} câu
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('GRAMMAR')}
+          className={`flex-1 py-2 rounded-xl text-[12px] font-black transition cursor-pointer flex items-center justify-center gap-1.5 ${
+            activeTab === 'GRAMMAR'
+              ? 'bg-slate-700 text-white shadow-md'
+              : 'text-slate-400 hover:text-white hover:bg-[#222227]'
+          }`}
+        >
+          <FileText className={`w-3.5 h-3.5 ${activeTab === 'GRAMMAR' ? 'text-white' : 'text-slate-400'}`} />
+          <span>Ngữ pháp (GRAMMAR)</span>
+          <span className="text-[10px] bg-black/30 px-2 py-0.5 rounded-full font-mono">
+            {grammarGroup.questions?.length || 0} câu
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('READING')}
+          className={`flex-1 py-2 rounded-xl text-[12px] font-black transition cursor-pointer flex items-center justify-center gap-1.5 ${
+            activeTab === 'READING'
+              ? 'bg-slate-700 text-white shadow-md'
+              : 'text-slate-400 hover:text-white hover:bg-[#222227]'
+          }`}
+        >
+          <BookOpen className={`w-3.5 h-3.5 ${activeTab === 'READING' ? 'text-white' : 'text-slate-400'}`} />
+          <span>Đọc hiểu (READING)</span>
+          <span className="text-[10px] bg-black/30 px-2 py-0.5 rounded-full font-mono">
+            {readingGroup.questions?.length || 0} câu
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('LISTENING')}
+          className={`flex-1 py-2 rounded-xl text-[12px] font-black transition cursor-pointer flex items-center justify-center gap-1.5 ${
+            activeTab === 'LISTENING'
+              ? 'bg-slate-700 text-white shadow-md'
+              : 'text-slate-400 hover:text-white hover:bg-[#222227]'
+          }`}
+        >
+          <Headphones className={`w-3.5 h-3.5 ${activeTab === 'LISTENING' ? 'text-white' : 'text-slate-400'}`} />
+          <span>Nghe hiểu (LISTENING)</span>
+          <span className="text-[10px] bg-black/30 px-2 py-0.5 rounded-full font-mono">
+            {listeningGroup.questions?.length || 0} câu
+          </span>
+        </button>
+      </div>
+
+      {/* Tab Panels */}
+      <div className="min-h-[50vh]">
+        {activeTab === 'VOCABULARY' && (
+          <SimpleQuestionEditor
+            categoryName="Từ vựng (VOCABULARY)"
+            questions={vocabGroup.questions || []}
+            onUpdateQuestions={(qs) => updateSkillQuestions('VOCABULARY', qs)}
+          />
+        )}
+        {activeTab === 'GRAMMAR' && (
+          <SimpleQuestionEditor
+            categoryName="Ngữ pháp (GRAMMAR)"
+            questions={grammarGroup.questions || []}
+            onUpdateQuestions={(qs) => updateSkillQuestions('GRAMMAR', qs)}
+          />
+        )}
+        {activeTab === 'READING' && (
+          <ReadingEditorComponent
+            group={readingGroup}
+            onUpdateFields={(fields) => updateSkillFields('READING', fields)}
+            onUpdateQuestions={(qs) => updateSkillQuestions('READING', qs)}
+          />
+        )}
+        {activeTab === 'LISTENING' && (
+          <ListeningEditorComponent
+            group={listeningGroup}
+            onUpdateFields={(fields) => updateSkillFields('LISTENING', fields)}
+            onUpdateQuestions={(qs) => updateSkillQuestions('LISTENING', qs)}
+          />
+        )}
       </div>
     </div>
   );
@@ -990,6 +1277,8 @@ export default function ExamBuilder({
   courses,
   curriculumCourseId,
   editingExamId = null,
+  importDraftId = null,
+  importDraftData = null,
   prefilledTitle = null,
   onCancel
 }: ExamBuilderProps) {
@@ -1008,6 +1297,7 @@ export default function ExamBuilder({
   const [selectedLessonId, setSelectedLessonId] = useState<string>("");
   const [scopeMode, setScopeMode] = useState<'STAGE' | 'LESSON'>('STAGE');
 
+
   const selectedScope = scopeMode;
   const selectedTargetId = scopeMode === 'LESSON' ? selectedLessonId : selectedStageId;
 
@@ -1015,7 +1305,7 @@ export default function ExamBuilder({
   const [title, setTitle] = useState(prefilledTitle || '');
   const [description] = useState('');
   const [duration, setDuration] = useState<number | undefined>(30);
-  const [category, setCategory] = useState<"VOCABULARY" | "GRAMMAR" | "LISTENING" | "READING" | "MIXED" | "TOEIC_PART">("TOEIC_PART");
+  const [category, setCategory] = useState<"VOCABULARY" | "GRAMMAR" | "LISTENING" | "READING" | "MIXED" | "TOEIC_PART" | "FULL_SKILL">("TOEIC_PART");
   
   // Navigation & View Mode states
   const [activePart, setActivePart] = useState<number>(1);
@@ -1066,19 +1356,87 @@ export default function ExamBuilder({
     setGroups(nextGroups);
   };
 
-  // Load editing exam from localStorage on mount
+  // Load editing exam from backend or fallback on mount
   useEffect(() => {
     if (editingExamId) {
-      const stored = localStorage.getItem('globalExams');
-      if (stored) {
+      const loadExam = async () => {
+        let loaded = false;
         try {
-          const storedExams = JSON.parse(stored);
-          const found = storedExams.find((e: any) => e.id === editingExamId);
+          const numericId = typeof editingExamId === 'number' ? editingExamId : parseInt(String(editingExamId).replace(/\D/g, ''));
+          if (!isNaN(numericId)) {
+            const examData = await examService.getExamById(numericId);
+            if (examData) {
+              setTitle(examData.title || '');
+              setDuration(examData.durationMinutes || examData.duration || 30);
+              setCategory(examData.category || 'TOEIC_PART');
+              if (examData.courseId) {
+                setSelectedCourseId(Number(examData.courseId));
+              }
+              if (examData.scopeType) {
+                setScopeMode(examData.scopeType);
+                if (examData.scopeType === 'LESSON' && examData.learningModuleId) {
+                  setSelectedLessonId(String(examData.learningModuleId));
+                }
+                if (examData.stageId) {
+                  setSelectedStageId(String(examData.stageId));
+                }
+              }
+              if (examData.groups && examData.groups.length > 0) {
+                setGroups(examData.groups);
+              }
+              loaded = true;
+            }
+          }
+        } catch (e: any) {
+          console.warn("Could not fetch exam from backend, using fallback data:", e);
+        }
+
+        if (!loaded) {
+          // Check local or demo fallback if backend fetch did not return
+          const MOCK_DEMO_EXAMS = [
+            {
+              id: 'exam-1',
+              title: 'Đề thi thử TOEIC Mini Test số 1 - Khởi động',
+              duration: 30,
+              category: 'TOEIC_PART',
+              questions: [
+                { id: '1-1', content: 'Ms. Carter was ________ pleased with the outstanding sales results of the new product line.', options: [{ optionText: 'very', isCorrect: false }, { optionText: 'much', isCorrect: false }, { optionText: 'more', isCorrect: false }, { optionText: 'most', isCorrect: true }], explanation: 'Giải thích: Dùng trạng từ "most" để nhấn mạnh.' }
+              ]
+            },
+            {
+              id: 'exam-2',
+              title: 'Đề luyện chuyên sâu Reading & Grammar Master',
+              duration: 45,
+              category: 'TOEIC_PART',
+              questions: [
+                { id: '2-1', content: 'Notwithstanding the recent economic downturn, our company has reported ________ high earnings this quarter.', options: [{ optionText: 'unexpected', isCorrect: false }, { optionText: 'unexpectedly', isCorrect: true }, { optionText: 'unexpecting', isCorrect: false }, { optionText: 'unexpectedness', isCorrect: false }], explanation: '"Unexpectedly" (trạng từ) đứng trước tính từ "high" để bổ nghĩa cho nó.' }
+              ]
+            },
+            {
+              id: 'exam-3',
+              title: 'Đề thi thử TOEIC Full Test 200 câu hỏi - Đề số 8',
+              duration: 120,
+              category: 'TOEIC_PART',
+              questions: [
+                { id: '3-1', content: 'The board of directors agreed to approve the proposal ________.', options: [{ optionText: 'fully', isCorrect: true }, { optionText: 'full', isCorrect: false }, { optionText: 'fulness', isCorrect: false }, { optionText: 'fullest', isCorrect: false }] }
+              ]
+            }
+          ];
+
+          let storedExams: any[] = [];
+          const stored = localStorage.getItem('globalExams');
+          if (stored) {
+            try { storedExams = JSON.parse(stored); } catch (e) {}
+          }
+
+          const combined = [...MOCK_DEMO_EXAMS, ...storedExams];
+          const found = combined.find(e => String(e.id) === String(editingExamId));
           if (found) {
             setTitle(found.title || '');
             setDuration(found.duration || 30);
             const loadedCat = found.category === 'MIXED' ? 'TOEIC_PART' : (found.category || 'TOEIC_PART');
             setCategory(loadedCat);
+            if (found.courseId) setSelectedCourseId(Number(found.courseId));
             if (found.scopeType) {
               setScopeMode(found.scopeType);
               if (found.scopeType === 'LESSON' && found.learningModuleId) {
@@ -1088,24 +1446,44 @@ export default function ExamBuilder({
                 setSelectedStageId(String(found.stageId));
               }
             }
-            if (found.questions && found.questions.length > 0) {
+            if (found.groups && found.groups.length > 0) {
+              setGroups(found.groups);
+            } else if (found.questions && found.questions.length > 0) {
               const loadedGroups = reconstructGroups(found.questions, loadedCat);
               setGroups(loadedGroups);
             }
           }
-        } catch (e) {
-          console.error("Error loading exam in ExamBuilder:", e);
         }
-      }
+      };
+      loadExam();
     }
   }, [editingExamId]);
 
+
+  // Load draft data from backend import-draft response if provided
+  useEffect(() => {
+    if (importDraftData) {
+      if (importDraftData.title) setTitle(importDraftData.title);
+      if (importDraftData.durationMinutes || importDraftData.duration) {
+        setDuration(importDraftData.durationMinutes || importDraftData.duration);
+      }
+      if (importDraftData.category) setCategory(importDraftData.category);
+      if (importDraftData.courseId) setSelectedCourseId(Number(importDraftData.courseId));
+      if (importDraftData.scopeType) setScopeMode(importDraftData.scopeType);
+      if (importDraftData.stageId) setSelectedStageId(String(importDraftData.stageId));
+      if (importDraftData.learningModuleId) setSelectedLessonId(String(importDraftData.learningModuleId));
+      if (importDraftData.groups && importDraftData.groups.length > 0) {
+        setGroups(importDraftData.groups);
+      }
+    }
+  }, [importDraftData]);
+
   // Sync prefilledTitle state if it changes
   useEffect(() => {
-    if (prefilledTitle && !editingExamId) {
+    if (prefilledTitle && !editingExamId && !importDraftData) {
       setTitle(prefilledTitle);
     }
-  }, [prefilledTitle, editingExamId]);
+  }, [prefilledTitle, editingExamId, importDraftData]);
 
   // Automatically adjust active Part based on Category change
   useEffect(() => {
@@ -1246,6 +1624,7 @@ export default function ExamBuilder({
     // Part-specific validation loops
     groups.forEach((g) => {
       const part = g.toeicPart;
+
       
       // Part 1 Photograph
       if (part === 1) {
@@ -1569,87 +1948,75 @@ export default function ExamBuilder({
   };
 
   // Save/Publish database persistence trigger
-  const handleSave = (publish: boolean) => {
-    const errors = getValidationErrors();
-    const severeErrors = errors.filter(e => e.type === 'error');
-    
-    if (publish && severeErrors.length > 0) {
-      toast.error(`Không thể xuất bản! Vui lòng sửa lại các lỗi cấu hình nghiêm trọng (${severeErrors.length} lỗi).`);
-      return;
+  const handleSave = async (publish: boolean) => {
+
+    // Map scope inputs to proper stageId and learningModuleId
+    const stageIdValue = (selectedScope === 'STAGE' || selectedScope === 'LESSON') ? selectedStageId : null;
+    const learningModuleIdValue = selectedScope === 'LESSON' ? selectedLessonId : null;
+
+    const courseIdValue = selectedCourseId || (courses && courses.length > 0 ? Number(courses[0].id) : 1);
+
+    const examPayload = {
+      title: title || "Bài kiểm tra TOEIC mới",
+      description: description || "",
+      durationMinutes: duration || 30,
+      type: selectedScope === 'STAGE' ? 'FULL_TEST' : 'MINI_TEST',
+      category: category,
+      scopeType: selectedScope,
+      courseId: courseIdValue,
+      stageId: stageIdValue || null,
+      learningModuleId: learningModuleIdValue || null,
+      isPublished: publish,
+      groups: groups
+    };
+
+    try {
+      if (importDraftId) {
+        const savedExam = await examService.saveExamDraft(importDraftId, examPayload);
+        toast.success("Đã lưu đề thi từ bản nháp import thành công!");
+        onCancel();
+        return;
+      }
+
+      let savedExamId = editingExamId;
+      const numericId = editingExamId ? parseInt(String(editingExamId).replace(/\D/g, '')) : NaN;
+
+      if (editingExamId && !isNaN(numericId)) {
+        // Call update API
+        const res = await examService.updateExam(numericId, examPayload);
+        savedExamId = res.id;
+      } else {
+        // Call create API
+        const res = await examService.createExam(examPayload);
+        savedExamId = res.id;
+      }
+
+      if (publish && savedExamId) {
+        // Call publish API
+        await examService.publishExam(Number(savedExamId));
+      }
+
+      toast.success(publish ? "Xuất bản bài kiểm tra thành công!" : "Lưu nháp bài kiểm tra thành công!");
+      onCancel();
+    } catch (err: any) {
+      console.error("Error saving/publishing exam:", err);
+      const errMsg = err.response?.data?.message || err.message || "Lỗi lưu trữ bài kiểm tra";
+      toast.error(errMsg, { duration: 6000 });
     }
+  };
 
-    const flatQuestions = getFlattenedQuestions();
-    
-    if (publish && flatQuestions.length === 0) {
-      toast.error("Không thể xuất bản bài kiểm tra chưa có câu hỏi nào.");
-      return;
+  const handleCancelClick = async () => {
+    if (importDraftId) {
+      try {
+        await examService.cancelExamDraft(importDraftId);
+        toast.info("Đã hủy bản nháp import.");
+      } catch (err) {
+        console.warn("Error cancelling import draft:", err);
+      }
     }
-
-    // Check if question count matches target presets
-    const status = getCompletionStatus();
-    const isMismatch = Object.keys(status).some(partKey => {
-      const partNum = Number(partKey);
-      const stat = status[partNum];
-      return stat.current > 0 && stat.current !== stat.target;
-    });
-
-    if (publish && isMismatch) {
-      const confirmPublish = window.confirm("Cảnh báo: Số lượng câu hỏi của một số Part chưa khớp hoàn toàn với cấu trúc preset của đề thi TOEIC tiêu chuẩn. Bạn có chắc chắn muốn xuất bản dưới dạng đề luyện tập tự chọn (Mini Test/Practice Test) không?");
-      if (!confirmPublish) return;
-    }
-
-    // Save persistence
-    const storedExamsStr = localStorage.getItem('globalExams') || '[]';
-    let storedExams = JSON.parse(storedExamsStr);
-
-    if (editingExamId) {
-      storedExams = storedExams.map((e: any) => {
-        if (e.id === editingExamId) {
-          return {
-            ...e,
-            title: title || "Bài kiểm tra TOEIC mới",
-            duration: duration,
-            category: category,
-            type: selectedScope === "STAGE" ? "FULL_TEST" as const : "MINI_TEST" as const,
-            scopeType: selectedScope,
-            courseId: selectedCourseId,
-            learningModuleId: selectedScope === "LESSON" ? Number(selectedTargetId.replace(/\D/g, '') || selectedTargetId) : undefined,
-            stageId: selectedScope === "STAGE" ? Number(selectedTargetId.replace(/\D/g, '') || selectedTargetId) : undefined,
-            totalQuestions: flatQuestions.length,
-            isPublished: publish,
-            publishedAt: publish ? new Date().toISOString() : e.publishedAt,
-            questions: flatQuestions
-          };
-        }
-        return e;
-      });
-    } else {
-      const examPayload = {
-        id: Date.now(),
-        title: title || "Bài kiểm tra TOEIC mới",
-        description,
-        duration,
-        type: selectedScope === "STAGE" ? "FULL_TEST" as const : "MINI_TEST" as const,
-        category,
-        scopeType: selectedScope,
-        courseId: selectedCourseId,
-        learningModuleId: selectedScope === "LESSON" ? Number(selectedTargetId.replace(/\D/g, '') || selectedTargetId) : undefined,
-        stageId: selectedScope === "STAGE" ? Number(selectedTargetId.replace(/\D/g, '') || selectedTargetId) : undefined,
-        totalQuestions: flatQuestions.length,
-        isPublished: publish,
-        publishedAt: publish ? new Date().toISOString() : undefined,
-        createdAt: new Date().toISOString(),
-        createdByName: course.teacher || "Giảng viên",
-        questions: flatQuestions
-      };
-      storedExams.push(examPayload);
-    }
-    
-    localStorage.setItem('globalExams', JSON.stringify(storedExams));
-
-    toast.success(publish ? "Xuất bản bài kiểm tra thành công!" : "Lưu nháp bài kiểm tra thành công!");
     onCancel();
   };
+
 
   // Derive Part Label details
   const getPartDetails = (partNum: number) => {
@@ -1694,7 +2061,7 @@ export default function ExamBuilder({
   };
 
   const handleHomeNavigate = () => {
-    onCancel();
+    handleCancelClick();
     useAppStore.getState().setActiveTab('home');
     useAppStore.getState().setHideSidebar(false);
   };
@@ -1708,7 +2075,7 @@ export default function ExamBuilder({
       <div className="flex items-center">
         <button
           type="button"
-          onClick={onCancel}
+          onClick={handleCancelClick}
           className="inline-flex items-center gap-1.5 text-slate-500 hover:text-slate-800 font-extrabold text-[12px] cursor-pointer transition py-1"
         >
           <ArrowLeft className="w-4 h-4" />
@@ -1741,6 +2108,7 @@ export default function ExamBuilder({
           setSelectedLessonId={setSelectedLessonId}
           scopeMode={scopeMode}
           setScopeMode={setScopeMode}
+          isImportDraft={!!importDraftId}
         />
       </div>
 
@@ -1841,6 +2209,12 @@ export default function ExamBuilder({
           </>
         ) : (
           <div className="min-h-[50vh]">
+            {category === 'FULL_SKILL' && (
+              <FullSkillEditorComponent
+                groups={groups}
+                setGroups={setGroups}
+              />
+            )}
             {category === 'VOCABULARY' && (
               <SimpleQuestionEditor
                 categoryName="Từ vựng"
@@ -1874,7 +2248,9 @@ export default function ExamBuilder({
 
         {/* Sticky footer action triggers */}
         <ExamActionBar
-          onCancel={onCancel}
+          hidePublish={!!importDraftId}
+          saveLabel={importDraftId ? "Lưu đề thi từ bản nháp" : "Lưu bản nháp"}
+          onCancel={handleCancelClick}
           onSaveDraft={() => handleSave(false)}
           onPreview={() => setShowPreviewDrawer(true)}
           onPublish={() => handleSave(true)}
